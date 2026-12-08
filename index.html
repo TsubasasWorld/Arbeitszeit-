@@ -60,6 +60,20 @@
   .tage { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
   .tage div { text-align:center; color:var(--leise); font-size:12px; }
   .tage input { padding:9px 2px; text-align:center; font-size:15px; }
+  .konto { display:flex; justify-content:space-between; align-items:center; background:var(--karte); border-radius:14px; padding:12px 14px; margin:-8px 0 8px; }
+  .konto span { color:var(--leise); font-size:14px; }
+  .konto b { font-size:19px; font-variant-numeric:tabular-nums; }
+  .monatinfo { color:var(--leise); font-size:13px; text-align:center; margin:-2px 0 10px; line-height:1.6; }
+  .monatinfo b { color:var(--text); font-weight:600; }
+  .monatinfo b.plus { color:var(--gruen); } .monatinfo b.minus { color:var(--rot); }
+  .marke { display:inline-block; border-radius:6px; padding:1px 7px; font-size:12px; margin-left:6px; color:#111418; font-weight:600; }
+  .m-urlaub { background:#7dd3fc; } .m-krank { background:#fca5a5; } .m-feiertag { background:#c4b5fd; } .m-za { background:#fde68a; }
+  .arten { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .arten button { border:2px solid transparent; border-radius:10px; padding:12px 6px; font-size:15px; font-weight:600; color:#111418; }
+  .arten button.an { border-color:#fff; box-shadow:0 0 0 2px var(--bg) inset; }
+  .klein { color:var(--leise); font-size:12px; margin-top:6px; }
+  .schalter { display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--text); font-size:15px; }
+  .schalter input { width:22px; height:22px; }
 </style>
 </head>
 <body>
@@ -74,6 +88,7 @@
   <div class="zahl"><b id="zWoche">0:00</b><span>Woche</span><em id="zSaldo"></em></div>
   <div class="zahl"><b id="zMonat">0:00</b><span>Monat</span></div>
 </div>
+<div class="konto"><span>Stundenkonto (Überstunden)</span><b id="zKonto">0:00</b></div>
 <div id="hinweise"></div>
 <div id="toast"></div>
 
@@ -82,10 +97,12 @@
   <h2 id="monatName"></h2>
   <button class="flach" id="vor" aria-label="Nächster Monat">›</button>
 </div>
+<div id="monatInfo" class="monatinfo"></div>
 <div id="liste"></div>
 
 <div class="unten">
   <button class="flach" id="nachtragen">+ Nachtragen</button>
+  <button class="flach" id="tagMarkieren">Urlaub / Krank</button>
   <button class="flach" id="csv">CSV-Export</button>
   <button class="flach" id="einst">Einstellungen</button>
 </div>
@@ -107,10 +124,38 @@
   </div>
 </dialog>
 
+<dialog id="dlgTag">
+  <h3 id="tTitel">Tag markieren</h3>
+  <div class="arten" id="tArten">
+    <button data-art="urlaub" class="m-urlaub">Urlaub</button>
+    <button data-art="krank" class="m-krank">Krankenstand</button>
+    <button data-art="feiertag" class="m-feiertag">Feiertag / frei</button>
+    <button data-art="za" class="m-za">Zeitausgleich</button>
+  </div>
+  <div class="reihe">
+    <div><label>Von</label><input type="date" id="tVon"></div>
+    <div><label>Bis (optional)</label><input type="date" id="tBis"></div>
+  </div>
+  <div class="klein">Urlaub, Krankenstand und Feiertag zählen als gearbeitete Sollzeit. Zeitausgleich baut Überstunden ab. Tage ohne Sollzeit (z. B. Wochenende) werden übersprungen.</div>
+  <div id="tFehler" style="color:#fca5a5;font-size:14px;min-height:18px;margin-top:8px"></div>
+  <div class="knoepfe">
+    <button class="weg" id="tLoeschen">Entfernen</button>
+    <button class="ab" id="tAbbrechen">Abbrechen</button>
+    <button class="ok" id="tSpeichern">Speichern</button>
+  </div>
+</dialog>
+
 <dialog id="dlgEinst">
   <h3>Einstellungen</h3>
   <label>Sollstunden pro Tag <span id="sSumme"></span></label>
   <div class="tage" id="sTage"></div>
+  <label class="schalter"><input type="checkbox" id="sFeiertage"> Österreichische Feiertage automatisch</label>
+  <label>Stundenkonto</label>
+  <div class="reihe">
+    <div><label>Zählt ab</label><input type="date" id="sKontoStart"></div>
+    <div><label>Übertrag (Stunden)</label><input type="text" id="sUebertrag" inputmode="decimal" placeholder="0"></div>
+  </div>
+  <div class="klein">Übertrag = Überstunden, die du schon vorher hattest (minus für Fehlstunden).</div>
   <label>Datensicherung (z. B. vor Handywechsel)</label>
   <div class="reihe">
     <button class="flach" id="sichern">Sichern</button>
@@ -127,6 +172,9 @@ let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null') || { eintraeg
 // sollTage: Stunden Mo..So; letzteSicherung: ms
 function migriere() {
   if (!Array.isArray(daten.sollTage)) { const t = (daten.soll ?? 40) / 5; daten.sollTage = [t, t, t, t, t, 0, 0]; }
+  daten.sondertage ||= {};             // 'JJJJ-MM-TT' -> urlaub | krank | feiertag | za | kein (= Auto-Feiertag aufgehoben)
+  daten.feiertageAuto ??= true;
+  daten.uebertrag ??= 0;               // Stunden
 }
 migriere();
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -146,6 +194,39 @@ const wochenStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.se
 const plusTage = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getTime(); };
 const summe = (von, bis) => daten.eintraege.filter((e) => e.start >= von && e.start < bis).reduce((s, e) => s + dauer(e), 0);
 const sauber = (t) => t.replace(/[<>&"]/g, '');
+
+// ---- Sondertage, Feiertage, Soll und Saldo ----
+const ARTEN = { urlaub: 'Urlaub', krank: 'Krankenstand', feiertag: 'Feiertag', za: 'Zeitausgleich' };
+const GUTGESCHRIEBEN = ['urlaub', 'krank', 'feiertag'];
+const fCache = {};
+function feiertage(j) { // gesetzliche Feiertage Österreich
+  if (fCache[j]) return fCache[j];
+  const a = j % 19, b = Math.floor(j / 100), c = j % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    n = h + l - 7 * m + 114, ostern = new Date(j, Math.floor(n / 31) - 1, (n % 31) + 1);
+  const o = (t, name) => [tagKey(plusTage(ostern, t)), name], fix = (mm, dd, name) => [`${j}-${zwei(mm)}-${zwei(dd)}`, name];
+  return (fCache[j] = Object.fromEntries([fix(1, 1, 'Neujahr'), fix(1, 6, 'Heilige Drei Könige'), o(1, 'Ostermontag'), fix(5, 1, 'Staatsfeiertag'),
+    o(39, 'Christi Himmelfahrt'), o(50, 'Pfingstmontag'), o(60, 'Fronleichnam'), fix(8, 15, 'Mariä Himmelfahrt'), fix(10, 26, 'Nationalfeiertag'),
+    fix(11, 1, 'Allerheiligen'), fix(12, 8, 'Mariä Empfängnis'), fix(12, 25, 'Christtag'), fix(12, 26, 'Stefanitag')]));
+}
+const feiertagName = (k) => (daten.feiertageAuto ? feiertage(+k.slice(0, 4))[k] : undefined);
+const artVon = (k) => { const s = daten.sondertage[k]; if (s) return s === 'kein' ? null : s; return feiertagName(k) ? 'feiertag' : null; };
+const keyDatum = (k) => new Date(k + 'T00:00');
+const grundSoll = (k) => daten.sollTage[(keyDatum(k).getDay() + 6) % 7];
+const sollStd = (k) => (GUTGESCHRIEBEN.includes(artVon(k)) ? 0 : grundSoll(k));
+function istJeTag() { const m = {}; daten.eintraege.forEach((e) => { const k = tagKey(e.start); m[k] = (m[k] || 0) + dauer(e); }); return m; }
+// Saldo (ms) von Tag a bis b einschließlich; heute zählt das Soll erst, wenn gearbeitet wurde oder der Tag markiert ist
+function saldo(a, b, ist = istJeTag()) {
+  const heute = tagKey(Date.now()); let s = 0;
+  for (const d = keyDatum(a); tagKey(d) <= b; d.setDate(d.getDate() + 1)) {
+    const k = tagKey(d);
+    s += (ist[k] || 0) - (k === heute && !ist[k] && !artVon(k) ? 0 : sollStd(k) * 36e5);
+  }
+  return s;
+}
+const kontoStart = () => daten.kontoStart || (daten.eintraege.length ? tagKey(Math.min(...daten.eintraege.map((e) => e.start))) : tagKey(Date.now()));
+const kontoStand = (ist) => daten.uebertrag * 36e5 + saldo(kontoStart(), tagKey(Date.now()), ist);
+const vorz = (ms) => (ms >= 0 ? '+' : '') + hm(ms);
 
 function toast(text) {
   $('toast').textContent = text; $('toast').classList.add('da');
@@ -196,11 +277,14 @@ function tick() {
   $('zHeute').textContent = hm(summe(heute.getTime(), plusTage(heute, 1)));
   const woche = summe(ws.getTime(), plusTage(ws, 7));
   $('zWoche').textContent = hm(woche);
-  // Saldo: Woche gegen Soll der Tage Mo bis einschließlich heute
-  const sollBisHeute = daten.sollTage.slice(0, (heute.getDay() + 6) % 7 + 1).reduce((s, x) => s + x, 0);
-  const saldo = woche - sollBisHeute * 3600000;
-  $('zSaldo').textContent = daten.sollTage.some((x) => x) ? (saldo >= 0 ? '+' : '') + hm(saldo) : '';
-  $('zSaldo').className = saldo >= 0 ? 'plus' : 'minus';
+  // Saldo: Woche gegen Soll der Tage Mo bis einschließlich heute (Urlaub/Krank/Feiertag gutgeschrieben)
+  const ist = istJeTag();
+  const ws_saldo = saldo(tagKey(ws), tagKey(heute), ist);
+  $('zSaldo').textContent = daten.sollTage.some((x) => x) ? vorz(ws_saldo) : '';
+  $('zSaldo').className = ws_saldo >= 0 ? 'plus' : 'minus';
+  const konto = kontoStand(ist);
+  $('zKonto').textContent = vorz(konto);
+  $('zKonto').className = konto >= 0 ? 'plus' : 'minus';
   $('zMonat').textContent = hm(summe(new Date(jetzt.getFullYear(), jetzt.getMonth(), 1).getTime(), new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1).getTime()));
 }
 
@@ -211,12 +295,69 @@ function zeichne() {
   const tage = {};
   daten.eintraege.filter((e) => e.start >= von && e.start < bis).sort((a, b) => b.start - a.start)
     .forEach((e) => (tage[tagKey(e.start)] ||= []).push(e));
-  const keys = Object.keys(tage);
+  // markierte Tage und Feiertage des Monats dazu
+  const mk = tagKey(von).slice(0, 7);
+  Object.keys(daten.sondertage).concat(daten.feiertageAuto ? Object.keys(feiertage(ansicht.getFullYear())) : [])
+    .filter((k) => k.startsWith(mk) && artVon(k)).forEach((k) => (tage[k] ||= []));
+  const keys = Object.keys(tage).sort().reverse();
   $('liste').innerHTML = keys.length ? keys.map((k) => {
-    const es = tage[k], d = new Date(es[0].start);
-    return `<div class="tag"><div class="tagkopf"><span>${d.toLocaleDateString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span><b>${hm(es.reduce((s, e) => s + dauer(e), 0))} h</b></div>` +
+    const es = tage[k], art = artVon(k);
+    const marke = art ? `<span class="marke m-${art}">${ARTEN[art]}</span>` : '';
+    let zeile = '';
+    if (art) {
+      const g = grundSoll(k), wert = !g ? '' : art === 'za' ? '−' + hm(g * 36e5) : '+' + hm(g * 36e5);
+      zeile = `<button class="eintrag" data-tag="${k}"><span>${ARTEN[art]}${feiertagName(k) && art === 'feiertag' ? `<i>${feiertagName(k)}</i>` : ''}</span><span>${wert}</span></button>`;
+    }
+    return `<div class="tag"><div class="tagkopf"><span>${keyDatum(k).toLocaleDateString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit' })}${marke}</span><b>${es.length ? hm(es.reduce((s, e) => s + dauer(e), 0)) + ' h' : ''}</b></div>` + zeile +
       es.map((e) => `<button class="eintrag" data-id="${e.id}"><span>${uhr(e.start)} – ${e.ende ? uhr(e.ende) : 'läuft'}${e.pause ? `<i>−${e.pause} min</i>` : ''}${e.notiz ? `<i>${sauber(e.notiz)}</i>` : ''}</span><span>${hm(dauer(e))}</span></button>`).join('') + '</div>';
   }).join('') : '<div class="leer">Keine Einträge in diesem Monat</div>';
+  monatInfo();
+}
+
+function monatInfo() {
+  const ist = istJeTag(), von = tagKey(ansicht.getTime()), ende = tagKey(plusTage(new Date(ansicht.getFullYear(), ansicht.getMonth() + 1, 1), -1));
+  const heute = tagKey(Date.now()), bis = ende < heute ? ende : heute;
+  const gearbeitet = Object.keys(ist).filter((k) => k.startsWith(von.slice(0, 7))).reduce((s, k) => s + ist[k], 0);
+  const zaehl = { urlaub: 0, krank: 0, feiertag: 0, za: 0 };
+  for (const d = keyDatum(von); tagKey(d) <= ende; d.setDate(d.getDate() + 1)) { const k = tagKey(d), a = artVon(k); if (a && grundSoll(k)) zaehl[a]++; }
+  const j = von.slice(0, 4);
+  const urlaubJahr = Object.keys(daten.sondertage).filter((k) => k.startsWith(j) && daten.sondertage[k] === 'urlaub' && grundSoll(k)).length;
+  let soll = 0; for (const d = keyDatum(von); tagKey(d) <= bis; d.setDate(d.getDate() + 1)) soll += sollStd(tagKey(d)) * 36e5;
+  const teile = Object.entries(zaehl).filter(([, n]) => n).map(([a, n]) => `${ARTEN[a]} ${n}`);
+  $('monatInfo').innerHTML = von > heute ? '' :
+    `Gearbeitet <b>${hm(gearbeitet)}</b> · Soll <b>${hm(soll)}</b> · Saldo <b class="${saldo(von, bis, ist) >= 0 ? 'plus' : 'minus'}">${vorz(saldo(von, bis, ist))}</b><br>` +
+    (teile.length ? teile.join(' · ') + ' · ' : '') + `Urlaub ${j}: <b>${urlaubJahr} ${urlaubJahr === 1 ? 'Tag' : 'Tage'}</b>`;
+}
+
+// Tag markieren (Urlaub, Krank, Feiertag, Zeitausgleich)
+let tagArt = 'urlaub';
+const zeigeArt = () => $('tArten').querySelectorAll('button').forEach((b) => b.classList.toggle('an', b.dataset.art === tagArt));
+function oeffneTag(k) {
+  tagArt = (k && artVon(k)) || 'urlaub'; zeigeArt();
+  $('tTitel').textContent = k ? 'Tag ändern' : 'Tag markieren';
+  $('tVon').value = k || tagKey(Date.now()); $('tBis').value = '';
+  $('tLoeschen').style.display = k && artVon(k) ? '' : 'none';
+  $('tFehler').textContent = '';
+  $('dlgTag').showModal();
+}
+function tagSpeichern() {
+  const von = $('tVon').value, bis = $('tBis').value || von;
+  if (!von) return ($('tFehler').textContent = 'Datum angeben.');
+  if (bis < von) return ($('tFehler').textContent = '„Bis" liegt vor „Von".');
+  if ((keyDatum(bis) - keyDatum(von)) / 864e5 > 366) return ($('tFehler').textContent = 'Höchstens ein Jahr auf einmal.');
+  let n = 0;
+  for (const d = keyDatum(von); tagKey(d) <= bis; d.setDate(d.getDate() + 1)) {
+    const k = tagKey(d);
+    // Bei Zeiträumen: Tage ohne Soll (Wochenende) und Feiertage überspringen
+    if (von === bis || (grundSoll(k) && artVon(k) !== 'feiertag')) { daten.sondertage[k] = tagArt; n++; }
+  }
+  speichern(); $('dlgTag').close(); zeichne();
+  toast(`${ARTEN[tagArt]}: ${n} ${n === 1 ? 'Tag' : 'Tage'} eingetragen`);
+}
+function tagEntfernen() {
+  const k = $('tVon').value;
+  if (feiertagName(k)) daten.sondertage[k] = 'kein'; else delete daten.sondertage[k];
+  speichern(); $('dlgTag').close(); zeichne();
 }
 
 // Eintrag bearbeiten / nachtragen
@@ -249,9 +390,18 @@ function eintragSpeichern() {
 function csvExport() {
   const von = ansicht.getTime(), bis = new Date(ansicht.getFullYear(), ansicht.getMonth() + 1, 1).getTime();
   const es = daten.eintraege.filter((e) => e.start >= von && e.start < bis && e.ende).sort((a, b) => a.start - b.start);
-  const zeilen = [['Datum', 'Beginn', 'Ende', 'Pause (min)', 'Stunden', 'Notiz']];
-  es.forEach((e) => zeilen.push([new Date(e.start).toLocaleDateString('de-AT'), uhr(e.start), uhr(e.ende), e.pause || 0, (dauer(e) / 36e5).toFixed(2).replace('.', ','), e.notiz || '']));
-  zeilen.push(['Summe', '', '', '', (es.reduce((s, e) => s + dauer(e), 0) / 36e5).toFixed(2).replace('.', ','), '']);
+  const std = (ms) => (ms / 36e5).toFixed(2).replace('.', ',');
+  const zeilen = [['Datum', 'Beginn', 'Ende', 'Pause (min)', 'Stunden', 'Art', 'Notiz']];
+  const vk = tagKey(von), ek = tagKey(bis - 1), heute = tagKey(Date.now());
+  for (const d = keyDatum(vk); tagKey(d) <= ek; d.setDate(d.getDate() + 1)) {
+    const k = tagKey(d), art = artVon(k), datum = d.toLocaleDateString('de-AT');
+    if (art) zeilen.push([datum, '', '', '', '', ARTEN[art], feiertagName(k) && art === 'feiertag' ? feiertagName(k) : '']);
+    es.filter((e) => tagKey(e.start) === k).forEach((e) => zeilen.push([datum, uhr(e.start), uhr(e.ende), e.pause || 0, std(dauer(e)), 'Arbeit', e.notiz || '']));
+  }
+  const bisK = ek < heute ? ek : heute, ist = istJeTag();
+  let soll = 0; for (const d = keyDatum(vk); tagKey(d) <= bisK; d.setDate(d.getDate() + 1)) soll += sollStd(tagKey(d)) * 36e5;
+  zeilen.push([], ['Gearbeitet', '', '', '', std(es.reduce((s, e) => s + dauer(e), 0))], ['Soll', '', '', '', std(soll)],
+    ['Saldo Monat', '', '', '', vk > heute ? '' : std(saldo(vk, bisK, ist))], ['Stundenkonto heute', '', '', '', std(kontoStand(ist))]);
   const text = '﻿' + zeilen.map((z) => z.map((f) => `"${String(f).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   herunterladen(text, `arbeitszeit-${tagKey(von).slice(0, 7)}.csv`, 'text/csv');
 }
@@ -260,7 +410,12 @@ function herunterladen(text, name, typ) {
 }
 
 $('knopf').onclick = knopfDruck;
-$('liste').onclick = (ev) => { const b = ev.target.closest('.eintrag'); if (b) oeffneEintrag(b.dataset.id); };
+$('liste').onclick = (ev) => { const b = ev.target.closest('.eintrag'); if (b) b.dataset.tag ? oeffneTag(b.dataset.tag) : oeffneEintrag(b.dataset.id); };
+$('tagMarkieren').onclick = () => oeffneTag(null);
+$('tArten').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { tagArt = b.dataset.art; zeigeArt(); } };
+$('tSpeichern').onclick = tagSpeichern;
+$('tAbbrechen').onclick = () => $('dlgTag').close();
+$('tLoeschen').onclick = tagEntfernen;
 $('nachtragen').onclick = () => oeffneEintrag(null);
 $('eSpeichern').onclick = eintragSpeichern;
 $('eAbbrechen').onclick = () => $('dlgEintrag').close();
@@ -271,11 +426,17 @@ $('csv').onclick = csvExport;
 const sollSumme = () => { const s = [...$('sTage').querySelectorAll('input')].reduce((a, i) => a + (+i.value.replace(',', '.') || 0), 0); $('sSumme').textContent = `(Woche: ${String(+s.toFixed(2)).replace('.', ',')} h)`; };
 $('einst').onclick = () => {
   $('sTage').innerHTML = TAGE.map((t, i) => `<div>${t}<input type="text" inputmode="decimal" value="${String(daten.sollTage[i]).replace('.', ',')}"></div>`).join('');
+  $('sFeiertage').checked = daten.feiertageAuto;
+  $('sKontoStart').value = kontoStart();
+  $('sUebertrag').value = String(daten.uebertrag).replace('.', ',');
   sollSumme(); $('dlgEinst').showModal();
 };
 $('sTage').oninput = sollSumme;
 $('sFertig').onclick = () => {
   daten.sollTage = [...$('sTage').querySelectorAll('input')].map((i) => Math.max(0, Math.min(24, +i.value.replace(',', '.') || 0)));
+  daten.feiertageAuto = $('sFeiertage').checked;
+  daten.kontoStart = $('sKontoStart').value || null;
+  daten.uebertrag = +$('sUebertrag').value.replace(',', '.').replace('−', '-') || 0;
   speichern(); $('dlgEinst').close(); zeichne();
 };
 $('sichern').onclick = sichern;
