@@ -86,6 +86,7 @@
   .arten button.an { border-color:var(--text); }
   .klein { color:var(--leise); font-size:12px; margin-top:6px; }
   .schalter { display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--text); font-size:15px; }
+  button.breit { display:block; width:100%; margin:0 0 10px; font-weight:600; }
   .jahr { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
   .jahr th { text-align:right; color:var(--leise); font-weight:500; font-size:12px; padding:4px 6px; }
   .jahr th:first-child, .jahr td:first-child { text-align:left; }
@@ -121,11 +122,11 @@
   <h2 id="monatName"></h2>
   <button class="flach" id="vor" aria-label="Nächster Monat">›</button>
 </div>
+<button class="flach breit" id="uebersicht">Monatsübersicht – alle Monate</button>
 <div id="monatInfo" class="monatinfo"></div>
 <div id="liste"></div>
 
 <div class="unten">
-  <button class="flach" id="uebersicht">Monatsübersicht</button>
   <button class="flach" id="nachtragen">+ Nachtragen</button>
   <button class="flach" id="tagMarkieren">Urlaub / Krank</button>
   <button class="flach" id="csv">CSV-Export</button>
