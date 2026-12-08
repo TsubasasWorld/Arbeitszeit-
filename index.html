@@ -23,6 +23,8 @@
             --m-urlaub:#26394a; --m-krank:#47282a; --m-feiertag:#352f47; --m-za:#433920; --m-text:#ecebe6; color-scheme:dark; }
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { overflow-x:hidden; max-width:100%; -webkit-text-size-adjust:100%; }
+  body { touch-action:pan-y; overscroll-behavior-x:none; }
   body { margin:0 auto; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
          padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); max-width:520px; }
   header { text-align:left; padding:22px 4px 4px; color:var(--text); font-size:22px; font-weight:600; }
@@ -53,7 +55,7 @@
   .eintrag i { color:var(--leise); font-style:normal; font-size:13px; margin-left:8px; }
   .leer { color:var(--leise); text-align:center; padding:20px; }
   .unten { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:22px; }
-  dialog { background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:16px; width:min(92vw,400px); padding:20px; }
+  dialog { max-width:calc(100vw - 24px); background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:16px; width:min(92vw,400px); padding:20px; }
   dialog::backdrop { background:rgba(20,20,22,.5); }
   dialog h3 { margin:0 0 14px; font-size:18px; }
   label { display:block; color:var(--leise); font-size:13px; margin:10px 0 4px; }
@@ -66,8 +68,8 @@
   .hinweis { background:var(--gelb-hell); color:var(--text); border-left:3px solid var(--gelb); border-radius:6px 12px 12px 6px; padding:10px 14px; margin:8px 0; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
   .hinweis button { background:var(--text); color:var(--auf); border:0; border-radius:8px; padding:7px 10px; font-weight:600; font-size:14px; white-space:nowrap; }
   #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--text); color:var(--auf);
-           padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; width:max-content; max-width:90vw; text-align:center; }
-  #toast.da { opacity:1; }
+           padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; width:max-content; max-width:calc(100vw - 32px); text-align:center; visibility:hidden; }
+  #toast.da { opacity:1; visibility:visible; }
   .tage { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
   .tage div { text-align:center; color:var(--leise); font-size:12px; }
   .tage input { padding:9px 2px; text-align:center; font-size:15px; }
@@ -84,6 +86,17 @@
   .arten button.an { border-color:var(--text); }
   .klein { color:var(--leise); font-size:12px; margin-top:6px; }
   .schalter { display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--text); font-size:15px; }
+  .jahr { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+  .jahr th { text-align:right; color:var(--leise); font-weight:500; font-size:12px; padding:4px 6px; }
+  .jahr th:first-child, .jahr td:first-child { text-align:left; }
+  .jahr td { text-align:right; padding:10px 6px; border-top:1px solid var(--linie); }
+  .jahr tr.m { cursor:pointer; }
+  .jahr tr.m:active td { background:var(--bg); }
+  .jahr tr.zukunft td { color:var(--leise); }
+  .jahr tr.summe td { font-weight:700; border-top:2px solid var(--text); }
+  .jahr td small { display:block; color:var(--leise); font-size:11px; font-weight:400; }
+  .jahrnav { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .jahrnav h3 { margin:0; }
   .schalter input { width:22px; height:22px; accent-color:var(--gruen); }
 </style>
 </head>
@@ -112,11 +125,19 @@
 <div id="liste"></div>
 
 <div class="unten">
+  <button class="flach" id="uebersicht">Monatsübersicht</button>
   <button class="flach" id="nachtragen">+ Nachtragen</button>
   <button class="flach" id="tagMarkieren">Urlaub / Krank</button>
   <button class="flach" id="csv">CSV-Export</button>
   <button class="flach" id="einst">Einstellungen</button>
 </div>
+
+<dialog id="dlgJahr">
+  <div class="jahrnav"><button class="flach" id="jZurueck" aria-label="Voriges Jahr">‹</button><h3 id="jName"></h3><button class="flach" id="jVor" aria-label="Nächstes Jahr">›</button></div>
+  <table class="jahr" id="jTabelle"></table>
+  <div class="klein">Antippen öffnet den Monat. Soll und Saldo zählen bis heute.</div>
+  <div class="knoepfe"><button class="ok" id="jFertig">Fertig</button></div>
+</dialog>
 
 <dialog id="dlgEintrag">
   <h3 id="dlgTitel">Eintrag</h3>
@@ -339,6 +360,39 @@ function monatInfo() {
     `Gearbeitet <b>${hm(gearbeitet)}</b> · Soll <b>${hm(soll)}</b> · Saldo <b class="${saldo(von, bis, ist) >= 0 ? 'plus' : 'minus'}">${vorz(saldo(von, bis, ist))}</b><br>` +
     (teile.length ? teile.join(' · ') + ' · ' : '') + `Urlaub ${j}: <b>${urlaubJahr} ${urlaubJahr === 1 ? 'Tag' : 'Tage'}</b>`;
 }
+
+// Monatsübersicht: alle Monate eines Jahres mit Ist, Soll, Saldo und Abwesenheiten
+let jahrAnsicht = new Date().getFullYear();
+function monatsWerte(j, m, ist) {
+  const von = `${j}-${zwei(m + 1)}-01`, ende = tagKey(plusTage(new Date(j, m + 1, 1), -1)), heute = tagKey(Date.now());
+  if (von > heute) return null;
+  const bis = ende < heute ? ende : heute, ks = kontoStart(), ab = von > ks ? von : ks; // Soll erst ab Beginn des Stundenkontos
+  if (ab > bis) return { vorBeginn: true };
+  const gearbeitet = Object.keys(ist).filter((k) => k.startsWith(von.slice(0, 7))).reduce((s, k) => s + ist[k], 0);
+  let soll = 0; const zaehl = { urlaub: 0, krank: 0, za: 0 };
+  for (const d = keyDatum(ab); tagKey(d) <= bis; d.setDate(d.getDate() + 1)) soll += sollStd(tagKey(d)) * 36e5;
+  for (const d = keyDatum(von); tagKey(d) <= ende; d.setDate(d.getDate() + 1)) { const k = tagKey(d), a = artVon(k); if (a in zaehl && grundSoll(k)) zaehl[a]++; }
+  return { gearbeitet, soll, saldo: saldo(ab, bis, ist), ...zaehl };
+}
+function zeigeJahr() {
+  const ist = istJeTag(), j = jahrAnsicht; $('jName').textContent = j;
+  const sum = { gearbeitet: 0, soll: 0, saldo: 0, urlaub: 0, krank: 0, za: 0 };
+  const zeilen = Array.from({ length: 12 }, (_, m) => {
+    const name = new Date(j, m, 1).toLocaleDateString('de-AT', { month: 'long' }), w = monatsWerte(j, m, ist);
+    if (!w || w.vorBeginn) return `<tr class="zukunft"><td>${name}${w ? '<small>vor Kontobeginn</small>' : ''}</td><td>–</td><td>–</td><td>–</td></tr>`;
+    Object.keys(sum).forEach((k) => (sum[k] += w[k] || 0));
+    const ab = [w.urlaub && `Urlaub ${w.urlaub}`, w.krank && `Krank ${w.krank}`, w.za && `ZA ${w.za}`].filter(Boolean).join(' · ');
+    return `<tr class="m" data-m="${m}"><td>${name}${ab ? `<small>${ab}</small>` : ''}</td><td>${hm(w.gearbeitet)}</td><td>${hm(w.soll)}</td><td class="${w.saldo >= 0 ? 'plus' : 'minus'}">${vorz(w.saldo)}</td></tr>`;
+  });
+  const abJ = [sum.urlaub && `Urlaub ${sum.urlaub}`, sum.krank && `Krank ${sum.krank}`, sum.za && `ZA ${sum.za}`].filter(Boolean).join(' · ');
+  $('jTabelle').innerHTML = '<tr><th>Monat</th><th>Ist</th><th>Soll</th><th>Saldo</th></tr>' + zeilen.join('') +
+    `<tr class="summe"><td>Jahr${abJ ? `<small>${abJ}</small>` : ''}</td><td>${hm(sum.gearbeitet)}</td><td>${hm(sum.soll)}</td><td class="${sum.saldo >= 0 ? 'plus' : 'minus'}">${vorz(sum.saldo)}</td></tr>`;
+}
+$('uebersicht').onclick = () => { jahrAnsicht = ansicht.getFullYear(); zeigeJahr(); $('dlgJahr').showModal(); };
+$('jZurueck').onclick = () => { jahrAnsicht--; zeigeJahr(); };
+$('jVor').onclick = () => { jahrAnsicht++; zeigeJahr(); };
+$('jFertig').onclick = () => $('dlgJahr').close();
+$('jTabelle').onclick = (ev) => { const r = ev.target.closest('tr.m'); if (!r) return; ansicht = new Date(jahrAnsicht, +r.dataset.m, 1); $('dlgJahr').close(); zeichne(); $('monatName').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
 // Tag markieren (Urlaub, Krank, Feiertag, Zeitausgleich)
 let tagArt = 'urlaub';
