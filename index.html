@@ -52,6 +52,14 @@
   .knoepfe button { flex:1; border:0; border-radius:10px; padding:12px; font-size:16px; font-weight:600; }
   .ok { background:var(--blau); color:#06121f; } .weg { background:#3a1d1d; color:#fca5a5; } .ab { background:var(--linie); color:var(--text); }
   #fehler { color:#fca5a5; font-size:14px; min-height:18px; margin-top:8px; }
+  .hinweis { background:#3a2e12; color:#fde68a; border-radius:12px; padding:10px 14px; margin:8px 0; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .hinweis button { background:#fde68a; color:#3a2e12; border:0; border-radius:8px; padding:7px 10px; font-weight:600; font-size:14px; white-space:nowrap; }
+  #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#eef1f5; color:#111418;
+           padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; width:max-content; max-width:90vw; text-align:center; }
+  #toast.da { opacity:1; }
+  .tage { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .tage div { text-align:center; color:var(--leise); font-size:12px; }
+  .tage input { padding:9px 2px; text-align:center; font-size:15px; }
 </style>
 </head>
 <body>
@@ -66,6 +74,8 @@
   <div class="zahl"><b id="zWoche">0:00</b><span>Woche</span><em id="zSaldo"></em></div>
   <div class="zahl"><b id="zMonat">0:00</b><span>Monat</span></div>
 </div>
+<div id="hinweise"></div>
+<div id="toast"></div>
 
 <div class="monat">
   <button class="flach" id="zurueck" aria-label="Voriger Monat">‹</button>
@@ -99,7 +109,8 @@
 
 <dialog id="dlgEinst">
   <h3>Einstellungen</h3>
-  <label>Sollstunden pro Woche (Mo–Fr)</label><input type="number" id="sSoll" min="0" step="0.5" inputmode="decimal">
+  <label>Sollstunden pro Tag <span id="sSumme"></span></label>
+  <div class="tage" id="sTage"></div>
   <label>Datensicherung (z. B. vor Handywechsel)</label>
   <div class="reihe">
     <button class="flach" id="sichern">Sichern</button>
@@ -113,6 +124,13 @@
 const SCHLUESSEL = 'arbeitszeit-v1';
 let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null') || { eintraege: [], soll: 40 };
 // Eintrag: { id, start (ms), ende (ms | null = läuft), pause (min), notiz }
+// sollTage: Stunden Mo..So; letzteSicherung: ms
+function migriere() {
+  if (!Array.isArray(daten.sollTage)) { const t = (daten.soll ?? 40) / 5; daten.sollTage = [t, t, t, t, t, 0, 0]; }
+}
+migriere();
+const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const PAUSE_AB_H = 6, PAUSE_MIN = 30, MAX_TAG_H = 12, MAX_WOCHE_H = 60, SICHERUNG_TAGE = 30;
 let ansicht = new Date(); ansicht.setDate(1); ansicht.setHours(0, 0, 0, 0);
 let bearbeiteId = null;
 const $ = (id) => document.getElementById(id);
@@ -129,11 +147,41 @@ const plusTage = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); 
 const summe = (von, bis) => daten.eintraege.filter((e) => e.start >= von && e.start < bis).reduce((s, e) => s + dauer(e), 0);
 const sauber = (t) => t.replace(/[<>&"]/g, '');
 
+function toast(text) {
+  $('toast').textContent = text; $('toast').classList.add('da');
+  clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('da'), 3500);
+}
+
 function knopfDruck() {
   const l = laufend();
-  if (l) l.ende = Date.now();
-  else daten.eintraege.push({ id: Date.now().toString(36), start: Date.now(), ende: null, pause: 0, notiz: '' });
+  if (l) {
+    const brutto = Date.now() - l.start;
+    // Vergessen zu stoppen? Dann Endzeit selbst eintragen lassen
+    if (brutto > MAX_TAG_H * 36e5 && !confirm(`Die Zeit läuft seit ${hm(brutto)} h.\n\nOK = jetzt beenden\nAbbrechen = Endzeit selbst eintragen`)) return oeffneEintrag(l.id);
+    l.ende = Date.now();
+    if (!l.pause && brutto > PAUSE_AB_H * 36e5) { l.pause = PAUSE_MIN; toast(`${PAUSE_MIN} min Pause abgezogen (über ${PAUSE_AB_H} h). Eintrag antippen zum Ändern.`); }
+  } else daten.eintraege.push({ id: Date.now().toString(36), start: Date.now(), ende: null, pause: 0, notiz: '' });
   speichern(); if (navigator.vibrate) navigator.vibrate(40); zeichne();
+}
+
+function hinweise() {
+  const h = [], l = laufend(), ws = wochenStart(new Date());
+  if (l && Date.now() - l.start > MAX_TAG_H * 36e5) h.push([`Läuft seit über ${MAX_TAG_H} h. Vergessen zu stoppen?`, 'Korrigieren', () => oeffneEintrag(l.id)]);
+  if (summe(ws.getTime(), plusTage(ws, 7)) > MAX_WOCHE_H * 36e5) h.push([`Über ${MAX_WOCHE_H} h diese Woche (gesetzliche Höchstgrenze).`]);
+  const erster = Math.min(...daten.eintraege.map((e) => e.start));
+  const seit = daten.letzteSicherung || erster;
+  if (daten.eintraege.length && Date.now() - seit > SICHERUNG_TAGE * 864e5)
+    h.push([daten.letzteSicherung ? `Letzte Sicherung vor ${Math.floor((Date.now() - seit) / 864e5)} Tagen.` : 'Noch keine Sicherung gemacht.', 'Jetzt sichern', sichern]);
+  const box = $('hinweise'); box.innerHTML = '';
+  h.forEach(([text, knopf, fn]) => {
+    const d = document.createElement('div'); d.className = 'hinweis'; d.textContent = text;
+    if (knopf) { const b = document.createElement('button'); b.textContent = knopf; b.onclick = fn; d.append(b); }
+    box.append(d);
+  });
+}
+function sichern() {
+  herunterladen(JSON.stringify(daten), `arbeitszeit-sicherung-${tagKey(Date.now())}.json`, 'application/json');
+  daten.letzteSicherung = Date.now(); speichern(); hinweise();
 }
 
 function tick() {
@@ -148,16 +196,16 @@ function tick() {
   $('zHeute').textContent = hm(summe(heute.getTime(), plusTage(heute, 1)));
   const woche = summe(ws.getTime(), plusTage(ws, 7));
   $('zWoche').textContent = hm(woche);
-  // Saldo: Woche gegen anteiliges Soll (Mo–Fr, bis einschließlich heute)
-  const werktage = Math.min(5, (heute.getDay() + 6) % 7 + 1);
-  const saldo = woche - (daten.soll / 5) * werktage * 3600000;
-  $('zSaldo').textContent = daten.soll ? (saldo >= 0 ? '+' : '') + hm(saldo) : '';
+  // Saldo: Woche gegen Soll der Tage Mo bis einschließlich heute
+  const sollBisHeute = daten.sollTage.slice(0, (heute.getDay() + 6) % 7 + 1).reduce((s, x) => s + x, 0);
+  const saldo = woche - sollBisHeute * 3600000;
+  $('zSaldo').textContent = daten.sollTage.some((x) => x) ? (saldo >= 0 ? '+' : '') + hm(saldo) : '';
   $('zSaldo').className = saldo >= 0 ? 'plus' : 'minus';
   $('zMonat').textContent = hm(summe(new Date(jetzt.getFullYear(), jetzt.getMonth(), 1).getTime(), new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1).getTime()));
 }
 
 function zeichne() {
-  tick();
+  tick(); hinweise();
   $('monatName').textContent = ansicht.toLocaleDateString('de-AT', { month: 'long', year: 'numeric' });
   const von = ansicht.getTime(), bis = new Date(ansicht.getFullYear(), ansicht.getMonth() + 1, 1).getTime();
   const tage = {};
@@ -220,20 +268,29 @@ $('eLoeschen').onclick = () => { if (confirm('Eintrag löschen?')) { daten.eintr
 $('zurueck').onclick = () => { ansicht.setMonth(ansicht.getMonth() - 1); zeichne(); };
 $('vor').onclick = () => { ansicht.setMonth(ansicht.getMonth() + 1); zeichne(); };
 $('csv').onclick = csvExport;
-$('einst').onclick = () => { $('sSoll').value = daten.soll; $('dlgEinst').showModal(); };
-$('sFertig').onclick = () => { daten.soll = Math.max(0, +$('sSoll').value || 0); speichern(); $('dlgEinst').close(); zeichne(); };
-$('sichern').onclick = () => herunterladen(JSON.stringify(daten), `arbeitszeit-sicherung-${tagKey(Date.now())}.json`, 'application/json');
+const sollSumme = () => { const s = [...$('sTage').querySelectorAll('input')].reduce((a, i) => a + (+i.value.replace(',', '.') || 0), 0); $('sSumme').textContent = `(Woche: ${String(+s.toFixed(2)).replace('.', ',')} h)`; };
+$('einst').onclick = () => {
+  $('sTage').innerHTML = TAGE.map((t, i) => `<div>${t}<input type="text" inputmode="decimal" value="${String(daten.sollTage[i]).replace('.', ',')}"></div>`).join('');
+  sollSumme(); $('dlgEinst').showModal();
+};
+$('sTage').oninput = sollSumme;
+$('sFertig').onclick = () => {
+  daten.sollTage = [...$('sTage').querySelectorAll('input')].map((i) => Math.max(0, Math.min(24, +i.value.replace(',', '.') || 0)));
+  speichern(); $('dlgEinst').close(); zeichne();
+};
+$('sichern').onclick = sichern;
 $('laden').onclick = () => $('datei').click();
 $('datei').onchange = async (ev) => {
   try {
     const d = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(d.eintraege)) throw 0;
-    if (confirm(`${d.eintraege.length} Einträge laden? Die aktuellen Daten werden ersetzt.`)) { daten = { soll: 40, ...d }; speichern(); zeichne(); }
+    if (confirm(`${d.eintraege.length} Einträge laden? Die aktuellen Daten werden ersetzt.`)) { daten = { soll: 40, ...d }; migriere(); speichern(); zeichne(); }
   } catch { alert('Datei ist keine gültige Sicherung.'); }
   ev.target.value = '';
 };
 
 zeichne();
 setInterval(tick, 1000);
+setInterval(hinweise, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) zeichne(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 </script>
