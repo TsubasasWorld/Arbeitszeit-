@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111418">
+<meta name="theme-color" content="#f2f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Arbeitszeit">
@@ -12,28 +13,38 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-  :root { --bg:#111418; --karte:#1b2027; --linie:#2a313b; --text:#eef1f5; --leise:#8b95a3; --gruen:#22c55e; --rot:#ef4444; --blau:#60a5fa; }
+  /* Sachlich wie eine Stempelkarte: helles Papier, dunkle Tinte, keine Leuchteffekte. Dunkel folgt dem Handy. */
+  :root { --bg:#f2f1ec; --karte:#ffffff; --linie:#e1dfd6; --text:#1d2024; --leise:#6f7177; --gruen:#1f7a4d; --rot:#b4382c; --blau:#1d2024; --auf:#ffffff;
+          --gruen-hell:#e2efe6; --rot-hell:#f6e1dd; --gelb-hell:#f5ecd2; --gelb:#7a5a0c;
+          --m-urlaub:#d9e8f2; --m-krank:#f3dcd8; --m-feiertag:#e6e1f0; --m-za:#f1e7c9; --m-text:#2b2d31; color-scheme:light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141517; --karte:#1e2023; --linie:#2e3135; --text:#ecebe6; --leise:#9a9ca1; --gruen:#4caf7d; --rot:#e0675a; --blau:#ecebe6; --auf:#141517;
+            --gruen-hell:#1c3127; --rot-hell:#3a201d; --gelb-hell:#33291a; --gelb:#e8c46a;
+            --m-urlaub:#26394a; --m-krank:#47282a; --m-feiertag:#352f47; --m-za:#433920; --m-text:#ecebe6; color-scheme:dark; }
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0 auto; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
          padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); max-width:520px; }
-  header { text-align:center; padding:18px 0 6px; color:var(--leise); font-size:15px; }
-  #knopf { display:block; width:210px; height:210px; margin:14px auto 10px; border-radius:50%; border:0; font-size:30px; font-weight:700;
-           color:#fff; background:var(--gruen); box-shadow:0 10px 40px #22c55e44; transition:transform .1s, background .2s; }
-  #knopf:active { transform:scale(.96); }
-  #knopf.laeuft { background:var(--rot); box-shadow:0 10px 40px #ef444444; }
-  #knopf small { display:block; font-size:15px; font-weight:500; opacity:.9; margin-top:4px; }
-  #timer { text-align:center; font-size:40px; font-variant-numeric:tabular-nums; font-weight:600; letter-spacing:1px; min-height:56px; }
-  #seit { text-align:center; color:var(--leise); font-size:14px; min-height:20px; }
-  .zahlen { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:18px 0; }
-  .zahl { background:var(--karte); border-radius:14px; padding:12px 8px; text-align:center; }
-  .zahl b { display:block; font-size:21px; font-variant-numeric:tabular-nums; }
+  header { text-align:left; padding:22px 4px 4px; color:var(--text); font-size:22px; font-weight:600; }
+  #knopf { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; height:132px; margin:14px 0 10px; border-radius:20px; border:0;
+           font-size:30px; font-weight:700; color:var(--auf); background:var(--gruen); transition:background .2s; }
+  #knopf:active { filter:brightness(.92); }
+  #knopf.laeuft { background:var(--rot); }
+  #knopf small { display:block; font-size:15px; font-weight:500; opacity:.85; margin-top:4px; }
+  #timer { text-align:left; padding:0 4px; font-size:48px; font-variant-numeric:tabular-nums; font-weight:300; letter-spacing:-.5px; min-height:60px; }
+  #timer:empty, #seit:empty { min-height:0; }
+  #seit { text-align:left; padding:0 4px; color:var(--leise); font-size:14px; min-height:20px; }
+  .zahlen { display:grid; grid-template-columns:repeat(3,1fr); margin:18px 0; background:var(--karte); border:1px solid var(--linie); border-radius:14px; }
+  .zahl { padding:14px 12px; text-align:left; }
+  .zahl + .zahl { border-left:1px solid var(--linie); }
+  .zahl b { display:block; font-size:24px; font-weight:600; font-variant-numeric:tabular-nums; }
   .zahl span { color:var(--leise); font-size:13px; }
-  .zahl em { display:block; font-style:normal; font-size:12px; margin-top:2px; }
+  .zahl em { display:block; font-style:normal; font-size:12px; margin-top:2px; font-variant-numeric:tabular-nums; }
   .plus { color:var(--gruen); } .minus { color:var(--rot); }
-  .monat { display:flex; align-items:center; justify-content:space-between; margin:22px 0 8px; }
-  .monat h2 { font-size:17px; margin:0; }
-  button.flach { background:var(--karte); color:var(--text); border:0; border-radius:10px; padding:10px 14px; font-size:15px; }
-  .tag { background:var(--karte); border-radius:14px; margin-bottom:8px; overflow:hidden; }
+  .monat { display:flex; align-items:center; justify-content:space-between; margin:26px 0 8px; }
+  .monat h2 { font-size:18px; margin:0; font-weight:600; }
+  button.flach { background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:10px; padding:10px 14px; font-size:15px; }
+  .tag { background:var(--karte); border:1px solid var(--linie); border-radius:12px; margin-bottom:8px; overflow:hidden; }
   .tagkopf { display:flex; justify-content:space-between; padding:10px 14px 4px; color:var(--leise); font-size:14px; }
   .tagkopf b { color:var(--text); font-variant-numeric:tabular-nums; }
   .eintrag { display:flex; justify-content:space-between; width:100%; background:none; border:0; border-top:1px solid var(--linie);
@@ -42,38 +53,38 @@
   .eintrag i { color:var(--leise); font-style:normal; font-size:13px; margin-left:8px; }
   .leer { color:var(--leise); text-align:center; padding:20px; }
   .unten { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:22px; }
-  dialog { background:var(--karte); color:var(--text); border:0; border-radius:18px; width:min(92vw,400px); padding:20px; }
-  dialog::backdrop { background:#000a; }
-  dialog h3 { margin:0 0 14px; }
+  dialog { background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:16px; width:min(92vw,400px); padding:20px; }
+  dialog::backdrop { background:rgba(20,20,22,.5); }
+  dialog h3 { margin:0 0 14px; font-size:18px; }
   label { display:block; color:var(--leise); font-size:13px; margin:10px 0 4px; }
-  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--linie); border-radius:10px; padding:11px; font-size:17px; color-scheme:dark; }
+  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--linie); border-radius:10px; padding:11px; font-size:17px; }
   .reihe { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .knoepfe { display:flex; gap:8px; margin-top:18px; }
   .knoepfe button { flex:1; border:0; border-radius:10px; padding:12px; font-size:16px; font-weight:600; }
-  .ok { background:var(--blau); color:#06121f; } .weg { background:#3a1d1d; color:#fca5a5; } .ab { background:var(--linie); color:var(--text); }
-  #fehler { color:#fca5a5; font-size:14px; min-height:18px; margin-top:8px; }
-  .hinweis { background:#3a2e12; color:#fde68a; border-radius:12px; padding:10px 14px; margin:8px 0; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
-  .hinweis button { background:#fde68a; color:#3a2e12; border:0; border-radius:8px; padding:7px 10px; font-weight:600; font-size:14px; white-space:nowrap; }
-  #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#eef1f5; color:#111418;
+  .ok { background:var(--blau); color:var(--auf); } .weg { background:var(--rot-hell); color:var(--rot); } .ab { background:var(--bg); color:var(--text); border:1px solid var(--linie) !important; }
+  #fehler { color:var(--rot); font-size:14px; min-height:18px; margin-top:8px; }
+  .hinweis { background:var(--gelb-hell); color:var(--text); border-left:3px solid var(--gelb); border-radius:6px 12px 12px 6px; padding:10px 14px; margin:8px 0; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .hinweis button { background:var(--text); color:var(--auf); border:0; border-radius:8px; padding:7px 10px; font-weight:600; font-size:14px; white-space:nowrap; }
+  #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--text); color:var(--auf);
            padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; width:max-content; max-width:90vw; text-align:center; }
   #toast.da { opacity:1; }
   .tage { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
   .tage div { text-align:center; color:var(--leise); font-size:12px; }
   .tage input { padding:9px 2px; text-align:center; font-size:15px; }
-  .konto { display:flex; justify-content:space-between; align-items:center; background:var(--karte); border-radius:14px; padding:12px 14px; margin:-8px 0 8px; }
+  .konto { display:flex; justify-content:space-between; align-items:center; background:var(--karte); border:1px solid var(--linie); border-radius:14px; padding:12px 14px; margin:-8px 0 8px; }
   .konto span { color:var(--leise); font-size:14px; }
-  .konto b { font-size:19px; font-variant-numeric:tabular-nums; }
-  .monatinfo { color:var(--leise); font-size:13px; text-align:center; margin:-2px 0 10px; line-height:1.6; }
+  .konto b { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .monatinfo { color:var(--leise); font-size:13px; text-align:left; margin:-2px 4px 10px; line-height:1.6; font-variant-numeric:tabular-nums; }
   .monatinfo b { color:var(--text); font-weight:600; }
   .monatinfo b.plus { color:var(--gruen); } .monatinfo b.minus { color:var(--rot); }
-  .marke { display:inline-block; border-radius:6px; padding:1px 7px; font-size:12px; margin-left:6px; color:#111418; font-weight:600; }
-  .m-urlaub { background:#7dd3fc; } .m-krank { background:#fca5a5; } .m-feiertag { background:#c4b5fd; } .m-za { background:#fde68a; }
+  .marke { display:inline-block; border-radius:6px; padding:1px 7px; font-size:12px; margin-left:6px; color:var(--m-text); font-weight:600; }
+  .m-urlaub { background:var(--m-urlaub); } .m-krank { background:var(--m-krank); } .m-feiertag { background:var(--m-feiertag); } .m-za { background:var(--m-za); }
   .arten { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .arten button { border:2px solid transparent; border-radius:10px; padding:12px 6px; font-size:15px; font-weight:600; color:#111418; }
-  .arten button.an { border-color:#fff; box-shadow:0 0 0 2px var(--bg) inset; }
+  .arten button { border:2px solid transparent; border-radius:10px; padding:12px 6px; font-size:15px; font-weight:600; color:var(--m-text); }
+  .arten button.an { border-color:var(--text); }
   .klein { color:var(--leise); font-size:12px; margin-top:6px; }
   .schalter { display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--text); font-size:15px; }
-  .schalter input { width:22px; height:22px; }
+  .schalter input { width:22px; height:22px; accent-color:var(--gruen); }
 </style>
 </head>
 <body>
