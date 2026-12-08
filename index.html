@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arbeitszeit">
+<title>Arbeitszeit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { --bg:#111418; --karte:#1b2027; --linie:#2a313b; --text:#eef1f5; --leise:#8b95a3; --gruen:#22c55e; --rot:#ef4444; --blau:#60a5fa; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0 auto; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); max-width:520px; }
+  header { text-align:center; padding:18px 0 6px; color:var(--leise); font-size:15px; }
+  #knopf { display:block; width:210px; height:210px; margin:14px auto 10px; border-radius:50%; border:0; font-size:30px; font-weight:700;
+           color:#fff; background:var(--gruen); box-shadow:0 10px 40px #22c55e44; transition:transform .1s, background .2s; }
+  #knopf:active { transform:scale(.96); }
+  #knopf.laeuft { background:var(--rot); box-shadow:0 10px 40px #ef444444; }
+  #knopf small { display:block; font-size:15px; font-weight:500; opacity:.9; margin-top:4px; }
+  #timer { text-align:center; font-size:40px; font-variant-numeric:tabular-nums; font-weight:600; letter-spacing:1px; min-height:56px; }
+  #seit { text-align:center; color:var(--leise); font-size:14px; min-height:20px; }
+  .zahlen { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:18px 0; }
+  .zahl { background:var(--karte); border-radius:14px; padding:12px 8px; text-align:center; }
+  .zahl b { display:block; font-size:21px; font-variant-numeric:tabular-nums; }
+  .zahl span { color:var(--leise); font-size:13px; }
+  .zahl em { display:block; font-style:normal; font-size:12px; margin-top:2px; }
+  .plus { color:var(--gruen); } .minus { color:var(--rot); }
+  .monat { display:flex; align-items:center; justify-content:space-between; margin:22px 0 8px; }
+  .monat h2 { font-size:17px; margin:0; }
+  button.flach { background:var(--karte); color:var(--text); border:0; border-radius:10px; padding:10px 14px; font-size:15px; }
+  .tag { background:var(--karte); border-radius:14px; margin-bottom:8px; overflow:hidden; }
+  .tagkopf { display:flex; justify-content:space-between; padding:10px 14px 4px; color:var(--leise); font-size:14px; }
+  .tagkopf b { color:var(--text); font-variant-numeric:tabular-nums; }
+  .eintrag { display:flex; justify-content:space-between; width:100%; background:none; border:0; border-top:1px solid var(--linie);
+             color:var(--text); padding:11px 14px; font-size:16px; font-variant-numeric:tabular-nums; text-align:left; }
+  .tagkopf + .eintrag { border-top:0; }
+  .eintrag i { color:var(--leise); font-style:normal; font-size:13px; margin-left:8px; }
+  .leer { color:var(--leise); text-align:center; padding:20px; }
+  .unten { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:22px; }
+  dialog { background:var(--karte); color:var(--text); border:0; border-radius:18px; width:min(92vw,400px); padding:20px; }
+  dialog::backdrop { background:#000a; }
+  dialog h3 { margin:0 0 14px; }
+  label { display:block; color:var(--leise); font-size:13px; margin:10px 0 4px; }
+  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--linie); border-radius:10px; padding:11px; font-size:17px; color-scheme:dark; }
+  .reihe { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .knoepfe { display:flex; gap:8px; margin-top:18px; }
+  .knoepfe button { flex:1; border:0; border-radius:10px; padding:12px; font-size:16px; font-weight:600; }
+  .ok { background:var(--blau); color:#06121f; } .weg { background:#3a1d1d; color:#fca5a5; } .ab { background:var(--linie); color:var(--text); }
+  #fehler { color:#fca5a5; font-size:14px; min-height:18px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header id="datum"></header>
+
+<button id="knopf">Start<small>Arbeit beginnen</small></button>
+<div id="timer"></div>
+<div id="seit"></div>
+
+<div class="zahlen">
+  <div class="zahl"><b id="zHeute">0:00</b><span>Heute</span></div>
+  <div class="zahl"><b id="zWoche">0:00</b><span>Woche</span><em id="zSaldo"></em></div>
+  <div class="zahl"><b id="zMonat">0:00</b><span>Monat</span></div>
+</div>
+
+<div class="monat">
+  <button class="flach" id="zurueck" aria-label="Voriger Monat">‹</button>
+  <h2 id="monatName"></h2>
+  <button class="flach" id="vor" aria-label="Nächster Monat">›</button>
+</div>
+<div id="liste"></div>
+
+<div class="unten">
+  <button class="flach" id="nachtragen">+ Nachtragen</button>
+  <button class="flach" id="csv">CSV-Export</button>
+  <button class="flach" id="einst">Einstellungen</button>
+</div>
+
+<dialog id="dlgEintrag">
+  <h3 id="dlgTitel">Eintrag</h3>
+  <label>Datum</label><input type="date" id="eDatum">
+  <div class="reihe">
+    <div><label>Von</label><input type="time" id="eVon"></div>
+    <div><label>Bis</label><input type="time" id="eBis"></div>
+  </div>
+  <label>Pause (Minuten)</label><input type="number" id="ePause" min="0" step="5" inputmode="numeric">
+  <label>Notiz</label><input type="text" id="eNotiz" placeholder="optional">
+  <div id="fehler"></div>
+  <div class="knoepfe">
+    <button class="weg" id="eLoeschen">Löschen</button>
+    <button class="ab" id="eAbbrechen">Abbrechen</button>
+    <button class="ok" id="eSpeichern">Speichern</button>
+  </div>
+</dialog>
+
+<dialog id="dlgEinst">
+  <h3>Einstellungen</h3>
+  <label>Sollstunden pro Woche (Mo–Fr)</label><input type="number" id="sSoll" min="0" step="0.5" inputmode="decimal">
+  <label>Datensicherung (z. B. vor Handywechsel)</label>
+  <div class="reihe">
+    <button class="flach" id="sichern">Sichern</button>
+    <button class="flach" id="laden">Wiederherstellen</button>
+  </div>
+  <input type="file" id="datei" accept="application/json,.json" hidden>
+  <div class="knoepfe"><button class="ok" id="sFertig">Fertig</button></div>
+</dialog>
+
+<script>
+const SCHLUESSEL = 'arbeitszeit-v1';
+let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null') || { eintraege: [], soll: 40 };
+// Eintrag: { id, start (ms), ende (ms | null = läuft), pause (min), notiz }
+let ansicht = new Date(); ansicht.setDate(1); ansicht.setHours(0, 0, 0, 0);
+let bearbeiteId = null;
+const $ = (id) => document.getElementById(id);
+const speichern = () => localStorage.setItem(SCHLUESSEL, JSON.stringify(daten));
+const laufend = () => daten.eintraege.find((e) => e.ende == null);
+const dauer = (e) => Math.max(0, (e.ende ?? Date.now()) - e.start - (e.pause || 0) * 60000);
+const hm = (ms) => { const m = Math.round(ms / 60000); return (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + ':' + String(Math.abs(m) % 60).padStart(2, '0'); };
+const hms = (ms) => { const s = Math.floor(ms / 1000); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((x) => String(x).padStart(2, '0')).join(':'); };
+const uhr = (ms) => new Date(ms).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+const zwei = (n) => String(n).padStart(2, '0');
+const tagKey = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate()); };
+const wochenStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const plusTage = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getTime(); };
+const summe = (von, bis) => daten.eintraege.filter((e) => e.start >= von && e.start < bis).reduce((s, e) => s + dauer(e), 0);
+const sauber = (t) => t.replace(/[<>&"]/g, '');
+
+function knopfDruck() {
+  const l = laufend();
+  if (l) l.ende = Date.now();
+  else daten.eintraege.push({ id: Date.now().toString(36), start: Date.now(), ende: null, pause: 0, notiz: '' });
+  speichern(); if (navigator.vibrate) navigator.vibrate(40); zeichne();
+}
+
+function tick() {
+  const l = laufend(), jetzt = new Date();
+  $('datum').textContent = jetzt.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('knopf').className = l ? 'laeuft' : '';
+  $('knopf').innerHTML = l ? 'Stopp<small>Arbeit beenden</small>' : 'Start<small>Arbeit beginnen</small>';
+  $('timer').textContent = l ? hms(dauer(l)) : '';
+  $('seit').textContent = l ? 'seit ' + uhr(l.start) : '';
+  const heute = new Date(jetzt); heute.setHours(0, 0, 0, 0);
+  const ws = wochenStart(jetzt);
+  $('zHeute').textContent = hm(summe(heute.getTime(), plusTage(heute, 1)));
+  const woche = summe(ws.getTime(), plusTage(ws, 7));
+  $('zWoche').textContent = hm(woche);
+  // Saldo: Woche gegen anteiliges Soll (Mo–Fr, bis einschließlich heute)
+  const werktage = Math.min(5, (heute.getDay() + 6) % 7 + 1);
+  const saldo = woche - (daten.soll / 5) * werktage * 3600000;
+  $('zSaldo').textContent = daten.soll ? (saldo >= 0 ? '+' : '') + hm(saldo) : '';
+  $('zSaldo').className = saldo >= 0 ? 'plus' : 'minus';
+  $('zMonat').textContent = hm(summe(new Date(jetzt.getFullYear(), jetzt.getMonth(), 1).getTime(), new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1).getTime()));
+}
+
+function zeichne() {
+  tick();
+  $('monatName').textContent = ansicht.toLocaleDateString('de-AT', { month: 'long', year: 'numeric' });
+  const von = ansicht.getTime(), bis = new Date(ansicht.getFullYear(), ansicht.getMonth() + 1, 1).getTime();
+  const tage = {};
+  daten.eintraege.filter((e) => e.start >= von && e.start < bis).sort((a, b) => b.start - a.start)
+    .forEach((e) => (tage[tagKey(e.start)] ||= []).push(e));
+  const keys = Object.keys(tage);
+  $('liste').innerHTML = keys.length ? keys.map((k) => {
+    const es = tage[k], d = new Date(es[0].start);
+    return `<div class="tag"><div class="tagkopf"><span>${d.toLocaleDateString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span><b>${hm(es.reduce((s, e) => s + dauer(e), 0))} h</b></div>` +
+      es.map((e) => `<button class="eintrag" data-id="${e.id}"><span>${uhr(e.start)} – ${e.ende ? uhr(e.ende) : 'läuft'}${e.pause ? `<i>−${e.pause} min</i>` : ''}${e.notiz ? `<i>${sauber(e.notiz)}</i>` : ''}</span><span>${hm(dauer(e))}</span></button>`).join('') + '</div>';
+  }).join('') : '<div class="leer">Keine Einträge in diesem Monat</div>';
+}
+
+// Eintrag bearbeiten / nachtragen
+const zeitWert = (ms) => { const d = new Date(ms); return zwei(d.getHours()) + ':' + zwei(d.getMinutes()); };
+function oeffneEintrag(id) {
+  bearbeiteId = id; const e = daten.eintraege.find((x) => x.id === id);
+  $('dlgTitel').textContent = e ? 'Eintrag bearbeiten' : 'Zeit nachtragen';
+  $('eDatum').value = tagKey(e ? e.start : Date.now());
+  $('eVon').value = e ? zeitWert(e.start) : '08:00';
+  $('eBis').value = e ? (e.ende ? zeitWert(e.ende) : '') : '16:30';
+  $('ePause').value = e ? e.pause || 0 : 30;
+  $('eNotiz').value = e ? e.notiz || '' : '';
+  $('eLoeschen').style.display = e ? '' : 'none';
+  $('fehler').textContent = '';
+  $('dlgEintrag').showModal();
+}
+function eintragSpeichern() {
+  const e = daten.eintraege.find((x) => x.id === bearbeiteId);
+  const start = new Date($('eDatum').value + 'T' + $('eVon').value).getTime();
+  let ende = $('eBis').value ? new Date($('eDatum').value + 'T' + $('eBis').value).getTime() : null;
+  if (isNaN(start)) return ($('fehler').textContent = 'Datum und Startzeit angeben.');
+  if (ende == null && !(e && e.ende == null)) return ($('fehler').textContent = 'Endzeit angeben.');
+  if (ende != null && ende <= start) ende += 864e5; // über Mitternacht
+  if (ende == null && laufend() && laufend() !== e) return ($('fehler').textContent = 'Es läuft schon eine Zeit.');
+  const neu = { start, ende, pause: Math.max(0, +$('ePause').value || 0), notiz: $('eNotiz').value.trim() };
+  if (e) Object.assign(e, neu); else daten.eintraege.push({ id: Date.now().toString(36), ...neu });
+  speichern(); $('dlgEintrag').close(); zeichne();
+}
+
+function csvExport() {
+  const von = ansicht.getTime(), bis = new Date(ansicht.getFullYear(), ansicht.getMonth() + 1, 1).getTime();
+  const es = daten.eintraege.filter((e) => e.start >= von && e.start < bis && e.ende).sort((a, b) => a.start - b.start);
+  const zeilen = [['Datum', 'Beginn', 'Ende', 'Pause (min)', 'Stunden', 'Notiz']];
+  es.forEach((e) => zeilen.push([new Date(e.start).toLocaleDateString('de-AT'), uhr(e.start), uhr(e.ende), e.pause || 0, (dauer(e) / 36e5).toFixed(2).replace('.', ','), e.notiz || '']));
+  zeilen.push(['Summe', '', '', '', (es.reduce((s, e) => s + dauer(e), 0) / 36e5).toFixed(2).replace('.', ','), '']);
+  const text = '﻿' + zeilen.map((z) => z.map((f) => `"${String(f).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  herunterladen(text, `arbeitszeit-${tagKey(von).slice(0, 7)}.csv`, 'text/csv');
+}
+function herunterladen(text, name, typ) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: typ })); a.download = name; a.click();
+}
+
+$('knopf').onclick = knopfDruck;
+$('liste').onclick = (ev) => { const b = ev.target.closest('.eintrag'); if (b) oeffneEintrag(b.dataset.id); };
+$('nachtragen').onclick = () => oeffneEintrag(null);
+$('eSpeichern').onclick = eintragSpeichern;
+$('eAbbrechen').onclick = () => $('dlgEintrag').close();
+$('eLoeschen').onclick = () => { if (confirm('Eintrag löschen?')) { daten.eintraege = daten.eintraege.filter((x) => x.id !== bearbeiteId); speichern(); $('dlgEintrag').close(); zeichne(); } };
+$('zurueck').onclick = () => { ansicht.setMonth(ansicht.getMonth() - 1); zeichne(); };
+$('vor').onclick = () => { ansicht.setMonth(ansicht.getMonth() + 1); zeichne(); };
+$('csv').onclick = csvExport;
+$('einst').onclick = () => { $('sSoll').value = daten.soll; $('dlgEinst').showModal(); };
+$('sFertig').onclick = () => { daten.soll = Math.max(0, +$('sSoll').value || 0); speichern(); $('dlgEinst').close(); zeichne(); };
+$('sichern').onclick = () => herunterladen(JSON.stringify(daten), `arbeitszeit-sicherung-${tagKey(Date.now())}.json`, 'application/json');
+$('laden').onclick = () => $('datei').click();
+$('datei').onchange = async (ev) => {
+  try {
+    const d = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(d.eintraege)) throw 0;
+    if (confirm(`${d.eintraege.length} Einträge laden? Die aktuellen Daten werden ersetzt.`)) { daten = { soll: 40, ...d }; speichern(); zeichne(); }
+  } catch { alert('Datei ist keine gültige Sicherung.'); }
+  ev.target.value = '';
+};
+
+zeichne();
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) zeichne(); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
