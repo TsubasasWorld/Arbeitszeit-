@@ -189,6 +189,13 @@
     <div><label>Übertrag (Stunden)</label><input type="text" id="sUebertrag" inputmode="decimal" placeholder="0"></div>
   </div>
   <div class="klein">Übertrag = Überstunden, die du schon vorher hattest (minus für Fehlstunden).</div>
+  <label>Erinnerung (an Tagen mit Sollzeit)</label>
+  <div class="reihe">
+    <div><label>Start um</label><input type="time" id="sErStart"></div>
+    <div><label>Stopp um</label><input type="time" id="sErStopp"></div>
+  </div>
+  <button class="flach" id="sKalender" style="width:100%;margin-top:8px">In den Handy-Kalender übernehmen</button>
+  <div class="klein">Leer lassen = keine Erinnerung. Der Kalender erinnert zuverlässig, auch wenn die App zu ist. Nach einer Zeitänderung den Knopf noch einmal drücken; steht der alte Termin danach noch im Kalender, ihn dort löschen. Ist die App offen, meldet sie sich zusätzlich nur, wenn du noch nicht gestartet bzw. noch nicht gestoppt hast.</div>
   <label>Datensicherung (z. B. vor Handywechsel)</label>
   <div class="reihe">
     <button class="flach" id="sichern">Sichern</button>
@@ -286,6 +293,8 @@ function hinweise() {
   const seit = daten.letzteSicherung || erster;
   if (daten.eintraege.length && Date.now() - seit > SICHERUNG_TAGE * 864e5)
     h.push([daten.letzteSicherung ? `Letzte Sicherung vor ${Math.floor((Date.now() - seit) / 864e5)} Tagen.` : 'Noch keine Sicherung gemacht.', 'Jetzt sichern', sichern]);
+  const er = erinnerungPruefen();
+  if (er) h.unshift([er[1], er[0] === 'start' ? 'Start' : 'Stopp', knopfDruck]);
   const box = $('hinweise'); box.innerHTML = '';
   h.forEach(([text, knopf, fn]) => {
     const d = document.createElement('div'); d.className = 'hinweis'; d.textContent = text;
@@ -495,14 +504,60 @@ $('einst').onclick = () => {
   $('sFeiertage').checked = daten.feiertageAuto;
   $('sKontoStart').value = kontoStart();
   $('sUebertrag').value = String(daten.uebertrag).replace('.', ',');
+  $('sErStart').value = daten.erinnerung?.start || '';
+  $('sErStopp').value = daten.erinnerung?.stopp || '';
   sollSumme(); $('dlgEinst').showModal();
 };
+
+// ---- Erinnerung: Kalenderdatei (zuverlässig) + Hinweis/Benachrichtigung in der App ----
+const ICS_TAG = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+function kalenderDatei() {
+  const er = { start: $('sErStart').value, stopp: $('sErStopp').value };
+  if (!er.start && !er.stopp) return alert('Zuerst eine Uhrzeit für Start oder Stopp eintragen.');
+  const sollTage = [...$('sTage').querySelectorAll('input')].map((i) => +i.value.replace(',', '.') || 0);
+  const tage = ICS_TAG.filter((_, i) => sollTage[i] > 0);
+  if (!tage.length) return alert('Keine Tage mit Sollzeit eingetragen.');
+  // erster Termin: nächster Tag mit Sollzeit ab heute
+  let d = new Date(); while (!(sollTage[(d.getDay() + 6) % 7] > 0)) d.setDate(d.getDate() + 1);
+  const datum = tagKey(d.getTime()).replace(/-/g, ''), jetzt = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  // feste Kennung je Termin: erneutes Übernehmen ersetzt den alten Termin (statt ihn zu verdoppeln)
+  const termin = (art, zeit, titel, text) => {
+    const [h, m] = zeit.split(':'), ende = new Date(2000, 0, 1, +h, +m + 5);
+    return ['BEGIN:VEVENT', `UID:arbeitszeit-erinnerung-${art}@tsubasasworld.github.io`, `DTSTAMP:${jetzt}`,
+      `DTSTART:${datum}T${h}${m}00`, `DTEND:${datum}T${zwei(ende.getHours())}${zwei(ende.getMinutes())}00`,
+      `RRULE:FREQ=WEEKLY;BYDAY=${tage.join(',')}`, `SUMMARY:${titel}`, `DESCRIPTION:${text}`, 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${titel}`, 'TRIGGER:-PT0M', 'END:VALARM', 'END:VEVENT'];
+  };
+  const zeilen = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Arbeitszeit//DE', 'CALSCALE:GREGORIAN',
+    ...(er.start ? termin('start', er.start, '⏱ Arbeitszeit starten', 'In der Arbeitszeit-App auf Start tippen.') : []),
+    ...(er.stopp ? termin('stopp', er.stopp, '⏹ Arbeitszeit stoppen', 'In der Arbeitszeit-App auf Stopp tippen.') : []), 'END:VCALENDAR'];
+  herunterladen(zeilen.join('\r\n'), 'arbeitszeit-erinnerung.ics', 'text/calendar');
+}
+$('sKalender').onclick = kalenderDatei;
+
+function erinnerungPruefen() {
+  const er = daten.erinnerung || {}, jetzt = new Date(), k = tagKey(jetzt.getTime());
+  const zeit = zwei(jetzt.getHours()) + ':' + zwei(jetzt.getMinutes());
+  if (!(grundSoll(k) > 0) || artVon(k)) return null;  // freier Tag, Urlaub, Krank, Feiertag
+  const heuteGestartet = daten.eintraege.some((e) => tagKey(e.start) === k);
+  let fall = null;
+  if (er.start && zeit >= er.start && !heuteGestartet && !laufend() && (!er.stopp || zeit < er.stopp)) fall = ['start', 'Arbeitszeit noch nicht gestartet.'];
+  if (er.stopp && zeit >= er.stopp && laufend()) fall = ['stopp', 'Arbeitszeit läuft noch. Stoppen?'];
+  if (fall && daten.erinnertAm !== k + fall[0] && 'Notification' in window && Notification.permission === 'granted') {
+    daten.erinnertAm = k + fall[0]; speichern();
+    navigator.serviceWorker?.getRegistration().then((r) => r ? r.showNotification('Arbeitszeit', { body: fall[1], icon: 'icon-192.png', tag: 'erinnerung' }) : new Notification('Arbeitszeit', { body: fall[1] }))
+      .catch(() => {});
+  }
+  return fall;
+}
 $('sTage').oninput = sollSumme;
 $('sFertig').onclick = () => {
   daten.sollTage = [...$('sTage').querySelectorAll('input')].map((i) => Math.max(0, Math.min(24, +i.value.replace(',', '.') || 0)));
   daten.feiertageAuto = $('sFeiertage').checked;
   daten.kontoStart = $('sKontoStart').value || null;
   daten.uebertrag = +$('sUebertrag').value.replace(',', '.').replace('−', '-') || 0;
+  daten.erinnerung = { start: $('sErStart').value, stopp: $('sErStopp').value };
+  if ((daten.erinnerung.start || daten.erinnerung.stopp) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   speichern(); $('dlgEinst').close(); zeichne();
 };
 $('sichern').onclick = sichern;
