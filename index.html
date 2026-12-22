@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f2f1ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Arbeitszeit">
 <title>Arbeitszeit</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,195 +14,243 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
   /* Sachlich wie eine Stempelkarte: helles Papier, dunkle Tinte, keine Leuchteffekte. Dunkel folgt dem Handy. */
-  :root { --bg:#f2f1ec; --karte:#ffffff; --linie:#e1dfd6; --text:#1d2024; --leise:#6f7177; --gruen:#1f7a4d; --rot:#b4382c; --blau:#1d2024; --auf:#ffffff;
+  :root { --bg:#f2f1ec; --karte:#ffffff; --linie:#e1dfd6; --text:#1d2024; --leise:#62646a; --gruen:#1b7046; --rot:#b4382c; --blau:#1d2024; --auf:#ffffff;
           --gruen-hell:#e2efe6; --rot-hell:#f6e1dd; --gelb-hell:#f5ecd2; --gelb:#7a5a0c;
           --m-urlaub:#d9e8f2; --m-krank:#f3dcd8; --m-feiertag:#e6e1f0; --m-za:#f1e7c9; --m-text:#2b2d31; color-scheme:light; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#141517; --karte:#1e2023; --linie:#2e3135; --text:#ecebe6; --leise:#9a9ca1; --gruen:#4caf7d; --rot:#e0675a; --blau:#ecebe6; --auf:#141517;
+    :root { --bg:#141517; --karte:#1e2023; --linie:#2e3135; --text:#ecebe6; --leise:#9a9ca1; --gruen:#4caf7d; --rot:#ec7d71; --blau:#ecebe6; --auf:#141517;
             --gruen-hell:#1c3127; --rot-hell:#3a201d; --gelb-hell:#33291a; --gelb:#e8c46a;
             --m-urlaub:#26394a; --m-krank:#47282a; --m-feiertag:#352f47; --m-za:#433920; --m-text:#ecebe6; color-scheme:dark; }
   }
+  :root { --k-gruen:#1f7a4d; --k-rot:#b4382c; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { overflow-x:hidden; max-width:100%; -webkit-text-size-adjust:100%; }
   body { touch-action:pan-y; overscroll-behavior-x:none; }
   body { margin:0 auto; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
          padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); max-width:520px; }
-  header { text-align:left; padding:22px 4px 4px; color:var(--text); font-size:22px; font-weight:600; }
-  #knopf { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; height:132px; margin:14px 0 10px; border-radius:20px; border:0;
-           font-size:30px; font-weight:700; color:var(--auf); background:var(--gruen); transition:background .2s; }
-  #knopf:active { filter:brightness(.92); }
-  #knopf.laeuft { background:var(--rot); }
-  #knopf small { display:block; font-size:15px; font-weight:500; opacity:.85; margin-top:4px; }
-  #timer { text-align:left; padding:0 4px; font-size:48px; font-variant-numeric:tabular-nums; font-weight:300; letter-spacing:-.5px; min-height:60px; }
-  #timer:empty, #seit:empty { min-height:0; }
-  #seit { text-align:left; padding:0 4px; color:var(--leise); font-size:14px; min-height:20px; }
-  .zahlen { display:grid; grid-template-columns:repeat(3,1fr); margin:18px 0; background:var(--karte); border:1px solid var(--linie); border-radius:14px; }
-  .zahl { padding:14px 12px; text-align:left; }
+  [hidden] { display:none !important; }
+  button, input { font-family:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+  h1:focus, h3:focus { outline:none; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 0 4px; }
+  h1 { margin:0; font-size:22px; font-weight:600; }
+  button.icon { display:grid; place-items:center; width:44px; height:44px; padding:0; flex:none; border:0; border-radius:12px; background:none; color:var(--leise); }
+  button.icon:active { background:var(--linie); }
+  #knopf { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; height:124px; margin:12px 0; border-radius:20px; border:0;
+           font-size:30px; font-weight:700; color:#fff; background:var(--k-gruen); transition:background .2s, transform .1s; }
+  #knopf:active { filter:brightness(.92); transform:scale(.985); }
+  #knopf.laeuft { background:var(--k-rot); }
+  #knopf small { display:block; font-size:15px; font-weight:500; margin-top:4px; }
+  .laufzeile { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:0 4px; }
+  .laufzeile:not(.an) { display:none; }
+  #timer { font-size:46px; line-height:1.15; font-variant-numeric:tabular-nums; font-weight:300; letter-spacing:-.5px; }
+  #seit { color:var(--leise); font-size:15px; white-space:nowrap; }
+  .karte { background:var(--karte); border:1px solid var(--linie); border-radius:14px; margin:12px 0; overflow:hidden; }
+  .zahlen { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .zahl { padding:12px; text-align:left; }
   .zahl + .zahl { border-left:1px solid var(--linie); }
-  .zahl b { display:block; font-size:24px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .zahl b { display:block; font-size:23px; line-height:1.25; font-weight:600; font-variant-numeric:tabular-nums; }
   .zahl span { color:var(--leise); font-size:13px; }
-  .zahl em { display:block; font-style:normal; font-size:12px; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .zahl em { font-style:normal; font-size:13px; font-weight:600; margin-left:5px; font-variant-numeric:tabular-nums; }
   .plus { color:var(--gruen); } .minus { color:var(--rot); }
-  .monat { display:flex; align-items:center; justify-content:space-between; margin:26px 0 8px; }
+  .monat { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:24px 0 0; scroll-margin-top:12px; }
   .monat h2 { font-size:18px; margin:0; font-weight:600; }
-  button.flach { background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:10px; padding:10px 14px; font-size:15px; }
-  .tag { background:var(--karte); border:1px solid var(--linie); border-radius:12px; margin-bottom:8px; overflow:hidden; }
-  .tagkopf { display:flex; justify-content:space-between; padding:10px 14px 4px; color:var(--leise); font-size:14px; }
-  .tagkopf b { color:var(--text); font-variant-numeric:tabular-nums; }
-  .eintrag { display:flex; justify-content:space-between; width:100%; background:none; border:0; border-top:1px solid var(--linie);
-             color:var(--text); padding:11px 14px; font-size:16px; font-variant-numeric:tabular-nums; text-align:left; }
-  .tagkopf + .eintrag { border-top:0; }
+  #monatName { border:0; background:none; color:inherit; font:inherit; padding:0 10px; min-height:44px; border-radius:10px; }
+  #monatName::after { content:""; display:inline-block; width:7px; height:7px; margin:0 0 3px 9px; border:solid var(--leise); border-width:0 2px 2px 0; transform:rotate(45deg); }
+  button.flach { background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:12px; padding:8px 12px; min-height:44px; min-width:44px; font-size:15px; font-weight:500; }
+  button.flach:active { background:var(--linie); }
+  .pfeil { font-size:20px !important; line-height:1; }
+  .woche { display:flex; justify-content:space-between; gap:10px; padding:0 4px; margin:18px 0 -6px; color:var(--leise); font-size:13px; }
+  .woche b { color:var(--text); font-variant-numeric:tabular-nums; }
+  .eintrag { display:grid; grid-template-columns:74px minmax(0,1fr) auto; gap:8px; align-items:baseline; width:100%; min-height:48px; background:none; border:0; border-top:1px solid var(--linie);
+             color:var(--text); padding:12px 14px; font-size:16px; font-variant-numeric:tabular-nums; text-align:left; }
+  .eintrag:first-child { border-top:0; }
+  .eintrag.gleich { border-top-color:transparent; padding-top:4px; }
+  .eintrag:active { background:var(--bg); }
+  .eintrag .t { color:var(--leise); font-size:14px; white-space:nowrap; }
+  .eintrag .t b { color:var(--text); }
+  .eintrag.heute .t b { color:var(--gruen); }
   .eintrag i { color:var(--leise); font-style:normal; font-size:13px; margin-left:8px; }
-  .leer { color:var(--leise); text-align:center; padding:20px; }
-  .unten { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:22px; }
-  dialog { max-width:calc(100vw - 24px); background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:16px; width:min(92vw,400px); padding:20px; }
+  .eintrag i { display:inline-block; white-space:nowrap; }
+  .eintrag i.notiz { display:block; white-space:normal; margin:2px 0 0; overflow-wrap:anywhere; }
+  .tagsumme { display:flex; justify-content:space-between; padding:0 14px 10px 96px; margin-top:-4px; color:var(--leise); font-size:13px; font-variant-numeric:tabular-nums; }
+  .kommend summary { padding:12px 14px; min-height:44px; font-size:14px; color:var(--leise); cursor:pointer; }
+  .kommend[open] summary { border-bottom:1px solid var(--linie); }
+  .kommend summary + .eintrag { border-top:0; }
+  .leer { color:var(--leise); text-align:center; padding:24px 16px; }
+  .zwei { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+  .unten { margin-top:20px; }
+  dialog { max-width:calc(100vw - 24px); max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow:auto; overscroll-behavior:contain; background:var(--karte); color:var(--text); border:1px solid var(--linie); border-radius:18px; width:min(94vw,420px); padding:20px 20px 0; }
   dialog::backdrop { background:rgba(20,20,22,.5); }
-  dialog h3 { margin:0 0 14px; font-size:18px; }
-  label { display:block; color:var(--leise); font-size:13px; margin:10px 0 4px; }
-  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--linie); border-radius:10px; padding:11px; font-size:17px; }
-  .reihe { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .knoepfe { display:flex; gap:8px; margin-top:18px; }
-  .knoepfe button { flex:1; border:0; border-radius:10px; padding:12px; font-size:16px; font-weight:600; }
-  .ok { background:var(--blau); color:var(--auf); } .weg { background:var(--rot-hell); color:var(--rot); } .ab { background:var(--bg); color:var(--text); border:1px solid var(--linie) !important; }
-  #fehler { color:var(--rot); font-size:14px; min-height:18px; margin-top:8px; }
-  .hinweis { background:var(--gelb-hell); color:var(--text); border-left:3px solid var(--gelb); border-radius:6px 12px 12px 6px; padding:10px 14px; margin:8px 0; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
-  .hinweis button { background:var(--text); color:var(--auf); border:0; border-radius:8px; padding:7px 10px; font-weight:600; font-size:14px; white-space:nowrap; }
-  #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--text); color:var(--auf);
-           padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; width:max-content; max-width:calc(100vw - 32px); text-align:center; visibility:hidden; }
+  dialog h3 { margin:0 0 10px; font-size:19px; }
+  dialog h4 { margin:22px 0 0; padding-top:16px; border-top:1px solid var(--linie); font-size:16px; font-weight:600; }
+  dialog h4.erst { margin-top:0; padding-top:0; border:0; }
+  h4 span { color:var(--leise); font-weight:400; font-size:14px; }
+  label { display:block; color:var(--leise); font-size:14px; margin:12px 0 4px; }
+  input { width:100%; min-width:0; min-height:46px; background:var(--bg); color:var(--text); border:1px solid var(--linie); border-radius:10px; padding:10px; font-size:16px; }
+  input[type=date], input[type=time] { -webkit-appearance:none; appearance:none; font-variant-numeric:tabular-nums; }
+  input::-webkit-date-and-time-value { text-align:left; }
+  .reihe { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:end; }
+  .knoepfe { z-index:1; position:sticky; bottom:0; display:flex; gap:8px; margin:8px -20px 0; padding:12px 20px 16px; background:var(--karte); }
+  .knoepfe button { flex:1; border:0; border-radius:12px; padding:10px; min-height:48px; font-size:16px; font-weight:600; }
+  .ok { background:var(--blau); color:var(--auf); } .ab { background:var(--bg); color:var(--text); border:1px solid var(--linie) !important; }
+  button.weg { display:block; width:100%; min-height:44px; margin-top:8px; border:0; border-radius:12px; background:none; color:var(--rot); font-size:15px; font-weight:600; }
+  .meldung:empty { display:none; }
+  .meldung { font-size:15px; margin-top:12px; color:var(--leise); }
+  .meldung b { color:var(--text); font-variant-numeric:tabular-nums; }
+  .meldung.fehler { color:var(--rot); font-weight:600; }
+  .hinweis { background:var(--gelb-hell); color:var(--text); border-radius:12px; padding:10px 14px; margin:8px 0; font-size:15px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .hinweis button { background:var(--text); color:var(--auf); border:0; border-radius:10px; padding:8px 12px; min-height:40px; font-weight:600; font-size:14px; white-space:nowrap; }
+  #toast { position:fixed; left:50%; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--text); color:var(--auf); display:flex; align-items:center; gap:6px;
+           padding:4px 6px 4px 16px; min-height:48px; border-radius:14px; font-size:15px; opacity:0; transition:opacity .2s; width:max-content; max-width:calc(100vw - 32px); visibility:hidden; box-shadow:0 4px 18px rgba(0,0,0,.25); }
+  #toast span { padding:6px 10px 6px 0; }
+  #toast button { background:none; border:0; color:inherit; font-size:15px; font-weight:700; min-height:44px; padding:0 10px; text-decoration:underline; text-underline-offset:3px; }
   #toast.da { opacity:1; visibility:visible; }
-  .tage { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
-  .tage div { text-align:center; color:var(--leise); font-size:12px; }
-  .tage input { padding:9px 2px; text-align:center; font-size:15px; }
-  .konto { display:flex; justify-content:space-between; align-items:center; background:var(--karte); border:1px solid var(--linie); border-radius:14px; padding:12px 14px; margin:-8px 0 8px; }
+  .tage { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+  .tage label { text-align:center; font-size:13px; margin:8px 0 0; }
+  .tage input { padding:9px 0; text-align:center; margin-top:4px; }
+  .konto { display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid var(--linie); padding:11px 12px; }
   .konto span { color:var(--leise); font-size:14px; }
   .konto b { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
-  .monatinfo { color:var(--leise); font-size:13px; text-align:left; margin:-2px 4px 10px; line-height:1.6; font-variant-numeric:tabular-nums; }
-  .monatinfo b { color:var(--text); font-weight:600; }
-  .monatinfo b.plus { color:var(--gruen); } .monatinfo b.minus { color:var(--rot); }
-  .marke { display:inline-block; border-radius:6px; padding:1px 7px; font-size:12px; margin-left:6px; color:var(--m-text); font-weight:600; }
+  .monatinfo .zahl { padding:10px 12px; }
+  .monatinfo .zahl b { font-size:18px; }
+  .monatinfo p { margin:0; padding:9px 12px; border-top:1px solid var(--linie); color:var(--leise); font-size:14px; }
+  .monatinfo:empty { display:none; }
+  .marke { display:inline-block; border-radius:6px; padding:2px 8px; font-size:14px; color:var(--m-text); font-weight:600; }
   .m-urlaub { background:var(--m-urlaub); } .m-krank { background:var(--m-krank); } .m-feiertag { background:var(--m-feiertag); } .m-za { background:var(--m-za); }
   .arten { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .arten button { border:2px solid transparent; border-radius:10px; padding:12px 6px; font-size:15px; font-weight:600; color:var(--m-text); }
+  .arten button { border:2px solid transparent; border-radius:12px; min-height:48px; padding:10px 6px; font-size:15px; font-weight:600; color:var(--m-text); }
   .arten button.an { border-color:var(--text); }
-  .klein { color:var(--leise); font-size:12px; margin-top:6px; }
-  .schalter { display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--text); font-size:15px; }
-  button.breit { display:block; width:100%; margin:0 0 10px; font-weight:600; }
+  .klein { color:var(--leise); font-size:13px; margin-top:8px; }
+  .klein summary { min-height:40px; display:flex; align-items:center; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .schalter { display:flex; align-items:center; gap:10px; min-height:44px; margin-top:10px; color:var(--text); font-size:15px; }
+  button.breit { display:block; width:100%; margin-top:10px; }
   .jahr { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
-  .jahr th { text-align:right; color:var(--leise); font-weight:500; font-size:12px; padding:4px 6px; }
+  .jahr th { text-align:right; color:var(--leise); font-weight:500; font-size:13px; padding:4px 6px; }
   .jahr th:first-child, .jahr td:first-child { text-align:left; }
   .jahr td { text-align:right; padding:10px 6px; border-top:1px solid var(--linie); }
   .jahr tr.m { cursor:pointer; }
   .jahr tr.m:active td { background:var(--bg); }
   .jahr tr.zukunft td { color:var(--leise); }
   .jahr tr.summe td { font-weight:700; border-top:2px solid var(--text); }
-  .jahr td small { display:block; color:var(--leise); font-size:11px; font-weight:400; }
+  .jahr td button { border:0; background:none; color:inherit; font:inherit; padding:0; text-align:left; text-decoration:underline; text-decoration-color:var(--linie); text-underline-offset:4px; }
+  .jahr td small { display:block; color:var(--leise); font-size:12px; font-weight:400; }
   .jahrnav { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
   .jahrnav h3 { margin:0; }
-  .schalter input { width:22px; height:22px; accent-color:var(--gruen); }
+  .schalter input { flex:none; width:24px; height:24px; min-height:0; accent-color:var(--gruen); }
+  @media (max-width:359px) { .datumspaar { grid-template-columns:1fr; gap:0; } .zahl { padding:12px 9px; } .zahl b { font-size:21px; } #timer { font-size:40px; } .eintrag { grid-template-columns:70px minmax(0,1fr) auto; gap:6px; padding-inline:10px; } .tagsumme { padding:0 10px 10px 86px; } h1 { font-size:19px; } .zwei button.flach { font-size:14px; padding-inline:6px; } .zahl em { margin-left:3px; font-size:12px; } dialog { padding-inline:14px; } .knoepfe { margin-inline:-14px; padding-inline:14px; } .jahr td, .jahr th { padding-inline:3px; } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
-<header id="datum"></header>
+<header>
+  <h1 id="datum"></h1>
+  <button class="icon" id="einst" aria-label="Einstellungen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+</header>
 
 <button id="knopf">Start<small>Arbeit beginnen</small></button>
-<div id="timer"></div>
-<div id="seit"></div>
+<div class="laufzeile" id="laufzeile"><div id="timer"></div><div id="seit"></div></div>
 
-<div class="zahlen">
-  <div class="zahl"><b id="zHeute">0:00</b><span>Heute</span></div>
-  <div class="zahl"><b id="zWoche">0:00</b><span>Woche</span><em id="zSaldo"></em></div>
-  <div class="zahl"><b id="zMonat">0:00</b><span>Monat</span></div>
+<div class="karte">
+  <div class="zahlen">
+    <div class="zahl"><b id="zHeute">0:00</b><span>Heute</span></div>
+    <div class="zahl"><b id="zWoche">0:00</b><span>Woche</span><em id="zSaldo"></em></div>
+    <div class="zahl"><b id="zMonat">0:00</b><span>Monat</span></div>
+  </div>
+  <div class="konto"><span>Stundenkonto</span><b id="zKonto">0:00</b></div>
 </div>
-<div class="konto"><span>Stundenkonto (Überstunden)</span><b id="zKonto">0:00</b></div>
 <div id="hinweise"></div>
-<div id="toast"></div>
-
-<div class="monat">
-  <button class="flach" id="zurueck" aria-label="Voriger Monat">‹</button>
-  <h2 id="monatName"></h2>
-  <button class="flach" id="vor" aria-label="Nächster Monat">›</button>
-</div>
-<button class="flach breit" id="uebersicht">Monatsübersicht – alle Monate</button>
-<div id="monatInfo" class="monatinfo"></div>
-<div id="liste"></div>
-
-<div class="unten">
+<div class="zwei">
   <button class="flach" id="nachtragen">+ Nachtragen</button>
   <button class="flach" id="tagMarkieren">Urlaub / Krank</button>
-  <button class="flach" id="csv">CSV-Export</button>
-  <button class="flach" id="einst">Einstellungen</button>
 </div>
 
+<div class="monat" id="monatKopf">
+  <button class="flach pfeil" id="zurueck" aria-label="Voriger Monat">‹</button>
+  <h2><button id="monatName" title="Alle Monate anzeigen"></button></h2>
+  <button class="flach pfeil" id="vor" aria-label="Nächster Monat">›</button>
+</div>
+<button class="flach breit" id="zuHeute" hidden>Zurück zum aktuellen Monat</button>
+<div id="monatInfo" class="karte monatinfo"></div>
+<div id="liste"></div>
+
+<div class="zwei unten">
+  <button class="flach" id="uebersicht">Alle Monate</button>
+  <button class="flach" id="csv">CSV-Export</button>
+</div>
+<div id="toast" role="status"></div>
+
 <dialog id="dlgJahr">
-  <div class="jahrnav"><button class="flach" id="jZurueck" aria-label="Voriges Jahr">‹</button><h3 id="jName"></h3><button class="flach" id="jVor" aria-label="Nächstes Jahr">›</button></div>
+  <div class="jahrnav"><button class="flach pfeil" id="jZurueck" aria-label="Voriges Jahr">‹</button><h3 id="jName" tabindex="-1" autofocus></h3><button class="flach pfeil" id="jVor" aria-label="Nächstes Jahr">›</button></div>
   <table class="jahr" id="jTabelle"></table>
-  <div class="klein">Antippen öffnet den Monat. Soll und Saldo zählen bis heute.</div>
+  <div class="klein">Monat antippen zum Öffnen. Soll und Saldo zählen bis heute.</div>
   <div class="knoepfe"><button class="ok" id="jFertig">Fertig</button></div>
 </dialog>
 
 <dialog id="dlgEintrag">
-  <h3 id="dlgTitel">Eintrag</h3>
-  <label>Datum</label><input type="date" id="eDatum">
+  <h3 id="dlgTitel" tabindex="-1" autofocus>Eintrag</h3>
+  <label for="eDatum">Datum</label><input type="date" id="eDatum">
   <div class="reihe">
-    <div><label>Von</label><input type="time" id="eVon"></div>
-    <div><label>Bis</label><input type="time" id="eBis"></div>
+    <div><label for="eVon">Von</label><input type="time" id="eVon"></div>
+    <div><label for="eBis">Bis</label><input type="time" id="eBis"></div>
   </div>
-  <label>Pause (Minuten)</label><input type="number" id="ePause" min="0" step="5" inputmode="numeric">
-  <label>Notiz</label><input type="text" id="eNotiz" placeholder="optional">
-  <div id="fehler"></div>
+  <label for="ePause">Pause (Minuten)</label><input type="number" id="ePause" min="0" step="5" inputmode="numeric">
+  <label for="eNotiz">Notiz</label><input type="text" id="eNotiz" placeholder="optional">
+  <div id="fehler" class="meldung" role="status"></div>
+  <button class="weg" id="eLoeschen">Eintrag löschen</button>
   <div class="knoepfe">
-    <button class="weg" id="eLoeschen">Löschen</button>
     <button class="ab" id="eAbbrechen">Abbrechen</button>
     <button class="ok" id="eSpeichern">Speichern</button>
   </div>
 </dialog>
 
 <dialog id="dlgTag">
-  <h3 id="tTitel">Tag markieren</h3>
+  <h3 id="tTitel" tabindex="-1" autofocus>Tag markieren</h3>
   <div class="arten" id="tArten">
     <button data-art="urlaub" class="m-urlaub">Urlaub</button>
     <button data-art="krank" class="m-krank">Krankenstand</button>
     <button data-art="feiertag" class="m-feiertag">Feiertag / frei</button>
     <button data-art="za" class="m-za">Zeitausgleich</button>
   </div>
-  <div class="reihe">
-    <div><label>Von</label><input type="date" id="tVon"></div>
-    <div><label>Bis (optional)</label><input type="date" id="tBis"></div>
+  <div class="reihe datumspaar">
+    <div><label for="tVon">Von</label><input type="date" id="tVon"></div>
+    <div><label for="tBis">Bis (optional)</label><input type="date" id="tBis"></div>
   </div>
   <div class="klein">Urlaub, Krankenstand und Feiertag zählen als gearbeitete Sollzeit. Zeitausgleich baut Überstunden ab. Tage ohne Sollzeit (z. B. Wochenende) werden übersprungen.</div>
-  <div id="tFehler" style="color:#fca5a5;font-size:14px;min-height:18px;margin-top:8px"></div>
+  <button class="weg" id="tLoeschen">Markierung entfernen</button>
+  <div id="tFehler" class="meldung fehler" role="alert"></div>
   <div class="knoepfe">
-    <button class="weg" id="tLoeschen">Entfernen</button>
     <button class="ab" id="tAbbrechen">Abbrechen</button>
     <button class="ok" id="tSpeichern">Speichern</button>
   </div>
 </dialog>
 
 <dialog id="dlgEinst">
-  <h3>Einstellungen</h3>
-  <label>Sollstunden pro Tag <span id="sSumme"></span></label>
+  <h3 tabindex="-1" autofocus>Einstellungen</h3>
+  <h4 class="erst">Sollstunden pro Tag <span id="sSumme"></span></h4>
   <div class="tage" id="sTage"></div>
   <label class="schalter"><input type="checkbox" id="sFeiertage"> Österreichische Feiertage automatisch</label>
-  <label>Stundenkonto</label>
-  <div class="reihe">
-    <div><label>Zählt ab</label><input type="date" id="sKontoStart"></div>
-    <div><label>Übertrag (Stunden)</label><input type="text" id="sUebertrag" inputmode="decimal" placeholder="0"></div>
+  <h4>Stundenkonto</h4>
+  <div class="reihe datumspaar">
+    <div><label for="sKontoStart">Zählt ab</label><input type="date" id="sKontoStart"></div>
+    <div><label for="sUebertrag">Übertrag (Std.)</label><input type="text" id="sUebertrag" inputmode="text" placeholder="0"></div>
   </div>
-  <div class="klein">Übertrag = Überstunden, die du schon vorher hattest (minus für Fehlstunden).</div>
-  <label>Erinnerung (an Tagen mit Sollzeit)</label>
+  <div class="klein">Übertrag = Überstunden von vorher (minus für Fehlstunden).</div>
+  <h4>Erinnerung <span>an Tagen mit Sollzeit</span></h4>
   <div class="reihe">
-    <div><label>Start um</label><input type="time" id="sErStart"></div>
-    <div><label>Stopp um</label><input type="time" id="sErStopp"></div>
+    <div><label for="sErStart">Start um</label><input type="time" id="sErStart"></div>
+    <div><label for="sErStopp">Stopp um</label><input type="time" id="sErStopp"></div>
   </div>
-  <button class="flach" id="sKalender" style="width:100%;margin-top:8px">In den Handy-Kalender übernehmen</button>
-  <div class="klein">Leer lassen = keine Erinnerung. Der Kalender erinnert zuverlässig, auch wenn die App zu ist. Nach einer Zeitänderung den Knopf noch einmal drücken; steht der alte Termin danach noch im Kalender, ihn dort löschen. Ist die App offen, meldet sie sich zusätzlich nur, wenn du noch nicht gestartet bzw. noch nicht gestoppt hast.</div>
-  <label>Datensicherung (z. B. vor Handywechsel)</label>
-  <div class="reihe">
+  <button class="flach breit" id="sKalender">In den Handy-Kalender übernehmen</button>
+  <details class="klein"><summary>So funktioniert die Erinnerung</summary>Leer lassen = keine Erinnerung. Der Kalender erinnert zuverlässig, auch wenn die App zu ist. Nach einer Zeitänderung den Knopf noch einmal drücken; steht der alte Termin danach noch im Kalender, ihn dort löschen. Ist die App offen, meldet sie sich zusätzlich nur, wenn du noch nicht gestartet bzw. noch nicht gestoppt hast.</details>
+  <h4>Datensicherung <span>z. B. vor Handywechsel</span></h4>
+  <div class="zwei">
     <button class="flach" id="sichern">Sichern</button>
     <button class="flach" id="laden">Wiederherstellen</button>
   </div>
   <input type="file" id="datei" accept="application/json,.json" hidden>
-  <div class="knoepfe"><button class="ok" id="sFertig">Fertig</button></div>
+  <div class="knoepfe"><button class="ab" id="sAbbrechen">Abbrechen</button><button class="ok" id="sFertig">Speichern</button></div>
 </dialog>
 
 <script>
@@ -225,7 +273,7 @@ const $ = (id) => document.getElementById(id);
 const speichern = () => localStorage.setItem(SCHLUESSEL, JSON.stringify(daten));
 const laufend = () => daten.eintraege.find((e) => e.ende == null);
 const dauer = (e) => Math.max(0, (e.ende ?? Date.now()) - e.start - (e.pause || 0) * 60000);
-const hm = (ms) => { const m = Math.round(ms / 60000); return (m < 0 ? '-' : '') + Math.floor(Math.abs(m) / 60) + ':' + String(Math.abs(m) % 60).padStart(2, '0'); };
+const hm = (ms) => { const m = Math.round(ms / 60000); return (m < 0 ? '−' : '') + Math.floor(Math.abs(m) / 60) + ':' + String(Math.abs(m) % 60).padStart(2, '0'); };
 const hms = (ms) => { const s = Math.floor(ms / 1000); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((x) => String(x).padStart(2, '0')).join(':'); };
 const uhr = (ms) => new Date(ms).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
 const zwei = (n) => String(n).padStart(2, '0');
@@ -233,7 +281,7 @@ const tagKey = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + 
 const wochenStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const plusTage = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getTime(); };
 const summe = (von, bis) => daten.eintraege.filter((e) => e.start >= von && e.start < bis).reduce((s, e) => s + dauer(e), 0);
-const sauber = (t) => t.replace(/[<>&"]/g, '');
+const sauber = (t) => String(t).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---- Sondertage, Feiertage, Soll und Saldo ----
 const ARTEN = { urlaub: 'Urlaub', krank: 'Krankenstand', feiertag: 'Feiertag', za: 'Zeitausgleich' };
@@ -257,21 +305,26 @@ const sollStd = (k) => (GUTGESCHRIEBEN.includes(artVon(k)) ? 0 : grundSoll(k));
 function istJeTag() { const m = {}; daten.eintraege.forEach((e) => { const k = tagKey(e.start); m[k] = (m[k] || 0) + dauer(e); }); return m; }
 // Saldo (ms) von Tag a bis b einschließlich; heute zählt das Soll erst, wenn gearbeitet wurde oder der Tag markiert ist
 function saldo(a, b, ist = istJeTag()) {
+  let s = -sollMs(a, b, ist);
+  for (const k in ist) if (k >= a && k <= b) s += ist[k];
+  return s;
+}
+function sollMs(a, b, ist) { // dieselbe Regel für Soll und Saldo, damit die Anzeige aufgeht
   const heute = tagKey(Date.now()); let s = 0;
-  for (const d = keyDatum(a); tagKey(d) <= b; d.setDate(d.getDate() + 1)) {
-    const k = tagKey(d);
-    s += (ist[k] || 0) - (k === heute && !ist[k] && !artVon(k) ? 0 : sollStd(k) * 36e5);
-  }
+  for (const d = keyDatum(a); tagKey(d) <= b; d.setDate(d.getDate() + 1)) { const k = tagKey(d); if (k !== heute || ist[k] || artVon(k)) s += sollStd(k) * 36e5; }
   return s;
 }
 const kontoStart = () => daten.kontoStart || (daten.eintraege.length ? tagKey(Math.min(...daten.eintraege.map((e) => e.start))) : tagKey(Date.now()));
 const kontoStand = (ist) => daten.uebertrag * 36e5 + saldo(kontoStart(), tagKey(Date.now()), ist);
+const abKonto = (k) => { const ks = kontoStart(); return k > ks ? k : ks; }; // Tage vor Beginn des Stundenkontos zählen nicht als Fehlstunden
 const vorz = (ms) => (ms >= 0 ? '+' : '') + hm(ms);
 
-function toast(text) {
-  $('toast').textContent = text; $('toast').classList.add('da');
-  clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('da'), 3500);
+function toast(text, zurueck) { // zurueck: Funktion für „Rückgängig"
+  const t = $('toast'), sp = document.createElement('span'); sp.textContent = text; t.replaceChildren(sp);
+  if (zurueck) { const b = document.createElement('button'); b.textContent = 'Rückgängig'; b.onclick = () => { zurueck(); speichern(); toastZu(); zeichne(); }; t.append(b); }
+  t.classList.add('da'); clearTimeout(toast.t); toast.t = setTimeout(toastZu, zurueck ? 7000 : 3500);
 }
+const toastZu = () => { clearTimeout(toast.t); $('toast').classList.remove('da'); };
 
 function knopfDruck() {
   const l = laufend();
@@ -279,9 +332,13 @@ function knopfDruck() {
     const brutto = Date.now() - l.start;
     // Vergessen zu stoppen? Dann Endzeit selbst eintragen lassen
     if (brutto > MAX_TAG_H * 36e5 && !confirm(`Die Zeit läuft seit ${hm(brutto)} h.\n\nOK = jetzt beenden\nAbbrechen = Endzeit selbst eintragen`)) return oeffneEintrag(l.id);
-    l.ende = Date.now();
-    if (!l.pause && brutto > PAUSE_AB_H * 36e5) { l.pause = PAUSE_MIN; toast(`${PAUSE_MIN} min Pause abgezogen (über ${PAUSE_AB_H} h). Eintrag antippen zum Ändern.`); }
-  } else daten.eintraege.push({ id: Date.now().toString(36), start: Date.now(), ende: null, pause: 0, notiz: '' });
+    const pauseVorher = l.pause; l.ende = Date.now(); let zusatz = '';
+    if (!l.pause && brutto > PAUSE_AB_H * 36e5) { l.pause = PAUSE_MIN; zusatz = `, ${PAUSE_MIN} min Pause abgezogen`; }
+    toast(`${hm(dauer(l))} h gespeichert${zusatz}`, () => { if (!laufend()) { l.ende = null; l.pause = pauseVorher; } });
+  } else {
+    const neu = { id: Date.now().toString(36), start: Date.now(), ende: null, pause: 0, notiz: '' };
+    daten.eintraege.push(neu); toast(`Gestartet um ${uhr(neu.start)}`, () => { daten.eintraege = daten.eintraege.filter((x) => x !== neu); });
+  }
   speichern(); if (navigator.vibrate) navigator.vibrate(40); zeichne();
 }
 
@@ -294,7 +351,7 @@ function hinweise() {
   if (daten.eintraege.length && Date.now() - seit > SICHERUNG_TAGE * 864e5)
     h.push([daten.letzteSicherung ? `Letzte Sicherung vor ${Math.floor((Date.now() - seit) / 864e5)} Tagen.` : 'Noch keine Sicherung gemacht.', 'Jetzt sichern', sichern]);
   const er = erinnerungPruefen();
-  if (er) h.unshift([er[1], er[0] === 'start' ? 'Start' : 'Stopp', knopfDruck]);
+  if (er) h.unshift([er[1]]); // der große Knopf steht direkt darüber
   const box = $('hinweise'); box.innerHTML = '';
   h.forEach(([text, knopf, fn]) => {
     const d = document.createElement('div'); d.className = 'hinweis'; d.textContent = text;
@@ -310,8 +367,8 @@ function sichern() {
 function tick() {
   const l = laufend(), jetzt = new Date();
   $('datum').textContent = jetzt.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('knopf').className = l ? 'laeuft' : '';
-  $('knopf').innerHTML = l ? 'Stopp<small>Arbeit beenden</small>' : 'Start<small>Arbeit beginnen</small>';
+  // nur bei Änderung neu schreiben, sonst kann ein Tipp genau beim Sekundenwechsel verloren gehen
+  if (tick.zustand !== !!l) { tick.zustand = !!l; $('laufzeile').className = l ? 'laufzeile an' : 'laufzeile'; $('knopf').className = l ? 'laeuft' : ''; $('knopf').innerHTML = l ? 'Stopp<small>Arbeit beenden</small>' : 'Start<small>Arbeit beginnen</small>'; }
   $('timer').textContent = l ? hms(dauer(l)) : '';
   $('seit').textContent = l ? 'seit ' + uhr(l.start) : '';
   const heute = new Date(jetzt); heute.setHours(0, 0, 0, 0);
@@ -321,7 +378,7 @@ function tick() {
   $('zWoche').textContent = hm(woche);
   // Saldo: Woche gegen Soll der Tage Mo bis einschließlich heute (Urlaub/Krank/Feiertag gutgeschrieben)
   const ist = istJeTag();
-  const ws_saldo = saldo(tagKey(ws), tagKey(heute), ist);
+  const ws_saldo = saldo(abKonto(tagKey(ws)), tagKey(heute), ist);
   $('zSaldo').textContent = daten.sollTage.some((x) => x) ? vorz(ws_saldo) : '';
   $('zSaldo').className = ws_saldo >= 0 ? 'plus' : 'minus';
   const konto = kontoStand(ist);
@@ -334,41 +391,56 @@ function zeichne() {
   tick(); hinweise();
   $('monatName').textContent = ansicht.toLocaleDateString('de-AT', { month: 'long', year: 'numeric' });
   const von = ansicht.getTime(), bis = new Date(ansicht.getFullYear(), ansicht.getMonth() + 1, 1).getTime();
+  const mk = tagKey(von).slice(0, 7), heute = tagKey(Date.now());
+  $('zuHeute').hidden = mk === heute.slice(0, 7);
   const tage = {};
-  daten.eintraege.filter((e) => e.start >= von && e.start < bis).sort((a, b) => b.start - a.start)
+  daten.eintraege.filter((e) => e.start >= von && e.start < bis).sort((a, b) => a.start - b.start)
     .forEach((e) => (tage[tagKey(e.start)] ||= []).push(e));
   // markierte Tage und Feiertage des Monats dazu
-  const mk = tagKey(von).slice(0, 7);
   Object.keys(daten.sondertage).concat(daten.feiertageAuto ? Object.keys(feiertage(ansicht.getFullYear())) : [])
     .filter((k) => k.startsWith(mk) && artVon(k)).forEach((k) => (tage[k] ||= []));
   const keys = Object.keys(tage).sort().reverse();
-  $('liste').innerHTML = keys.length ? keys.map((k) => {
-    const es = tage[k], art = artVon(k);
-    const marke = art ? `<span class="marke m-${art}">${ARTEN[art]}</span>` : '';
-    let zeile = '';
-    if (art) {
-      const g = grundSoll(k), wert = !g ? '' : art === 'za' ? '−' + hm(g * 36e5) : '+' + hm(g * 36e5);
-      zeile = `<button class="eintrag" data-tag="${k}"><span>${ARTEN[art]}${feiertagName(k) && art === 'feiertag' ? `<i>${feiertagName(k)}</i>` : ''}</span><span>${wert}</span></button>`;
-    }
-    return `<div class="tag"><div class="tagkopf"><span>${keyDatum(k).toLocaleDateString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit' })}${marke}</span><b>${es.length ? hm(es.reduce((s, e) => s + dauer(e), 0)) + ' h' : ''}</b></div>` + zeile +
-      es.map((e) => `<button class="eintrag" data-id="${e.id}"><span>${uhr(e.start)} – ${e.ende ? uhr(e.ende) : 'läuft'}${e.pause ? `<i>−${e.pause} min</i>` : ''}${e.notiz ? `<i>${sauber(e.notiz)}</i>` : ''}</span><span>${hm(dauer(e))}</span></button>`).join('') + '</div>';
-  }).join('') : '<div class="leer">Keine Einträge in diesem Monat</div>';
+  // im laufenden Monat: kommende freie Tage eingeklappt, damit heute oben steht
+  const kommend = mk === heute.slice(0, 7) ? keys.filter((k) => k > heute && !tage[k].length) : [];
+  const wochen = {};
+  keys.filter((k) => !kommend.includes(k)).forEach((k) => (wochen[tagKey(wochenStart(keyDatum(k)))] ||= []).push(k));
+  const offen = $('liste').querySelector('.kommend')?.open;
+  $('liste').innerHTML = (kommend.length ? `<details class="karte kommend"${offen ? ' open' : ''}><summary>Kommende freie Tage (${kommend.length})</summary>${kommend.reverse().map((k) => tagZeilen(k, tage[k])).join('')}</details>` : '') +
+    Object.entries(wochen).map(([w, ks]) => {
+      const a = keyDatum(w) < ansicht ? ansicht : keyDatum(w), so = plusTage(keyDatum(w), 6), z = so >= bis ? plusTage(new Date(bis), -1) : so;
+      const s = ks.reduce((x, k) => x + tage[k].reduce((y, e) => y + dauer(e), 0), 0);
+      return `<div class="woche"><span>${a.getDate()}.–${new Date(z).toLocaleDateString('de-AT', { day: 'numeric', month: 'long' })}</span><b>${s ? hm(s) + ' h' : ''}</b></div><div class="karte">${ks.map((k) => tagZeilen(k, tage[k])).join('')}</div>`;
+    }).join('') || '<div class="leer">Noch keine Einträge in diesem Monat.<br>Tippe oben auf „Start“ oder „+ Nachtragen“.</div>';
   monatInfo();
+}
+
+// ein Tag in der Liste: Datum nur in der ersten Zeile, bei mehreren Zeiten darunter die Tagessumme
+function tagZeilen(k, es) {
+  const art = artVon(k), d = keyDatum(k), heute = k === tagKey(Date.now()), zeilen = [];
+  if (art) {
+    const g = grundSoll(k), wert = !g ? '' : (art === 'za' ? '−' : '+') + hm(g * 36e5), name = art === 'feiertag' && feiertagName(k);
+    zeilen.push([`data-tag="${k}"`, `<span class="marke m-${art}">${sauber(name || ARTEN[art])}</span>`, wert]);
+  }
+  es.forEach((e) => zeilen.push([`data-id="${sauber(e.id)}"`, `${uhr(e.start)} – ${e.ende ? uhr(e.ende) : 'läuft'}${e.pause ? `<i>−${+e.pause} min</i>` : ''}${e.notiz ? `<i class="notiz">${sauber(e.notiz)}</i>` : ''}`, hm(dauer(e))]));
+  const datum = `<b>${TAGE[(d.getDay() + 6) % 7]}</b> ${zwei(d.getDate())}.${zwei(d.getMonth() + 1)}.`;
+  return zeilen.map(([attr, inhalt, wert], i) => `<button class="eintrag${i ? ' gleich' : ''}${heute ? ' heute' : ''}" ${attr}><span class="t">${i ? '' : datum}</span><span>${inhalt}</span><span>${wert}</span></button>`).join('') +
+    (es.length > 1 ? `<div class="tagsumme"><span>zusammen</span><b>${hm(es.reduce((s, e) => s + dauer(e), 0))}</b></div>` : '');
 }
 
 function monatInfo() {
   const ist = istJeTag(), von = tagKey(ansicht.getTime()), ende = tagKey(plusTage(new Date(ansicht.getFullYear(), ansicht.getMonth() + 1, 1), -1));
-  const heute = tagKey(Date.now()), bis = ende < heute ? ende : heute;
+  const heute = tagKey(Date.now()), bis = ende < heute ? ende : heute, ab = abKonto(von);
+  if (von > heute) return ($('monatInfo').innerHTML = '');
   const gearbeitet = Object.keys(ist).filter((k) => k.startsWith(von.slice(0, 7))).reduce((s, k) => s + ist[k], 0);
   const zaehl = { urlaub: 0, krank: 0, feiertag: 0, za: 0 };
   for (const d = keyDatum(von); tagKey(d) <= ende; d.setDate(d.getDate() + 1)) { const k = tagKey(d), a = artVon(k); if (a && grundSoll(k)) zaehl[a]++; }
   const j = von.slice(0, 4);
   const urlaubJahr = Object.keys(daten.sondertage).filter((k) => k.startsWith(j) && daten.sondertage[k] === 'urlaub' && grundSoll(k)).length;
-  let soll = 0; for (const d = keyDatum(von); tagKey(d) <= bis; d.setDate(d.getDate() + 1)) soll += sollStd(tagKey(d)) * 36e5;
-  const teile = Object.entries(zaehl).filter(([, n]) => n).map(([a, n]) => `${ARTEN[a]} ${n}`);
-  $('monatInfo').innerHTML = von > heute ? '' :
-    `Gearbeitet <b>${hm(gearbeitet)}</b> · Soll <b>${hm(soll)}</b> · Saldo <b class="${saldo(von, bis, ist) >= 0 ? 'plus' : 'minus'}">${vorz(saldo(von, bis, ist))}</b><br>` +
-    (teile.length ? teile.join(' · ') + ' · ' : '') + `Urlaub ${j}: <b>${urlaubJahr} ${urlaubJahr === 1 ? 'Tag' : 'Tage'}</b>`;
+  const soll = sollMs(ab, bis, ist);
+  const s = saldo(ab, bis, ist), teile = Object.entries(zaehl).filter(([, n]) => n).map(([a, n]) => `${n}× ${ARTEN[a]}`);
+  if (urlaubJahr) teile.push(`Urlaub ${j} gesamt: ${urlaubJahr} ${urlaubJahr === 1 ? 'Tag' : 'Tage'}`);
+  $('monatInfo').innerHTML = `<div class="zahlen"><div class="zahl"><b>${hm(gearbeitet)}</b><span>Gearbeitet</span></div><div class="zahl"><b>${hm(soll)}</b><span>Soll</span></div><div class="zahl"><b class="${s >= 0 ? 'plus' : 'minus'}">${vorz(s)}</b><span>Saldo</span></div></div>` +
+    (teile.length ? `<p>${teile.join(' · ')}</p>` : '');
 }
 
 // Monatsübersicht: alle Monate eines Jahres mit Ist, Soll, Saldo und Abwesenheiten
@@ -379,36 +451,40 @@ function monatsWerte(j, m, ist) {
   const bis = ende < heute ? ende : heute, ks = kontoStart(), ab = von > ks ? von : ks; // Soll erst ab Beginn des Stundenkontos
   if (ab > bis) return { vorBeginn: true };
   const gearbeitet = Object.keys(ist).filter((k) => k.startsWith(von.slice(0, 7))).reduce((s, k) => s + ist[k], 0);
-  let soll = 0; const zaehl = { urlaub: 0, krank: 0, za: 0 };
-  for (const d = keyDatum(ab); tagKey(d) <= bis; d.setDate(d.getDate() + 1)) soll += sollStd(tagKey(d)) * 36e5;
+  const soll = sollMs(ab, bis, ist), zaehl = { urlaub: 0, krank: 0, za: 0 };
   for (const d = keyDatum(von); tagKey(d) <= ende; d.setDate(d.getDate() + 1)) { const k = tagKey(d), a = artVon(k); if (a in zaehl && grundSoll(k)) zaehl[a]++; }
   return { gearbeitet, soll, saldo: saldo(ab, bis, ist), ...zaehl };
 }
 function zeigeJahr() {
   const ist = istJeTag(), j = jahrAnsicht; $('jName').textContent = j;
   const sum = { gearbeitet: 0, soll: 0, saldo: 0, urlaub: 0, krank: 0, za: 0 };
-  const zeilen = Array.from({ length: 12 }, (_, m) => {
-    const name = new Date(j, m, 1).toLocaleDateString('de-AT', { month: 'long' }), w = monatsWerte(j, m, ist);
-    if (!w || w.vorBeginn) return `<tr class="zukunft"><td>${name}${w ? '<small>vor Kontobeginn</small>' : ''}</td><td>–</td><td>–</td><td>–</td></tr>`;
-    Object.keys(sum).forEach((k) => (sum[k] += w[k] || 0));
+  const name = (m) => new Date(j, m, 1).toLocaleDateString('de-AT', { month: 'long' }), zeilen = []; let leer = null;
+  for (let m = 0; m < 12; m++) {
+    const w = monatsWerte(j, m, ist);
+    if (!w || w.vorBeginn) { // aufeinanderfolgende leere Monate in einer Zeile
+      const grund = w ? 'vor Kontobeginn' : 'noch nicht begonnen';
+      if (leer?.grund === grund) leer.bis = m; else zeilen.push(leer = { von: m, bis: m, grund });
+      continue;
+    }
+    leer = null; Object.keys(sum).forEach((k) => (sum[k] += w[k] || 0));
     const ab = [w.urlaub && `Urlaub ${w.urlaub}`, w.krank && `Krank ${w.krank}`, w.za && `ZA ${w.za}`].filter(Boolean).join(' · ');
-    return `<tr class="m" data-m="${m}"><td>${name}${ab ? `<small>${ab}</small>` : ''}</td><td>${hm(w.gearbeitet)}</td><td>${hm(w.soll)}</td><td class="${w.saldo >= 0 ? 'plus' : 'minus'}">${vorz(w.saldo)}</td></tr>`;
-  });
+    zeilen.push(`<tr class="m" data-m="${m}"><td><button>${name(m)}</button>${ab ? `<small>${ab}</small>` : ''}</td><td>${hm(w.gearbeitet)}</td><td>${hm(w.soll)}</td><td class="${w.saldo >= 0 ? 'plus' : 'minus'}">${vorz(w.saldo)}</td></tr>`);
+  }
   const abJ = [sum.urlaub && `Urlaub ${sum.urlaub}`, sum.krank && `Krank ${sum.krank}`, sum.za && `ZA ${sum.za}`].filter(Boolean).join(' · ');
-  $('jTabelle').innerHTML = '<tr><th>Monat</th><th>Ist</th><th>Soll</th><th>Saldo</th></tr>' + zeilen.join('') +
+  $('jTabelle').innerHTML = '<tr><th>Monat</th><th>Ist</th><th>Soll</th><th>Saldo</th></tr>' + zeilen.map((z) => (z.grund ? `<tr class="zukunft"><td colspan="4">${name(z.von)}${z.bis > z.von ? ` – ${name(z.bis)}` : ''}<small>${z.grund}</small></td></tr>` : z)).join('') +
     `<tr class="summe"><td>Jahr${abJ ? `<small>${abJ}</small>` : ''}</td><td>${hm(sum.gearbeitet)}</td><td>${hm(sum.soll)}</td><td class="${sum.saldo >= 0 ? 'plus' : 'minus'}">${vorz(sum.saldo)}</td></tr>`;
 }
-$('uebersicht').onclick = () => { jahrAnsicht = ansicht.getFullYear(); zeigeJahr(); $('dlgJahr').showModal(); };
+$('uebersicht').onclick = $('monatName').onclick = () => { jahrAnsicht = ansicht.getFullYear(); zeigeJahr(); $('dlgJahr').showModal(); };
 $('jZurueck').onclick = () => { jahrAnsicht--; zeigeJahr(); };
 $('jVor').onclick = () => { jahrAnsicht++; zeigeJahr(); };
 $('jFertig').onclick = () => $('dlgJahr').close();
-$('jTabelle').onclick = (ev) => { const r = ev.target.closest('tr.m'); if (!r) return; ansicht = new Date(jahrAnsicht, +r.dataset.m, 1); $('dlgJahr').close(); zeichne(); $('monatName').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('jTabelle').onclick = (ev) => { const r = ev.target.closest('tr.m'); if (!r) return; ansicht = new Date(jahrAnsicht, +r.dataset.m, 1); $('dlgJahr').close(); zeichne(); $('monatKopf').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
 // Tag markieren (Urlaub, Krank, Feiertag, Zeitausgleich)
-let tagArt = 'urlaub';
-const zeigeArt = () => $('tArten').querySelectorAll('button').forEach((b) => b.classList.toggle('an', b.dataset.art === tagArt));
+let tagArt = 'urlaub', tagKeyOffen = null;
+const zeigeArt = () => $('tArten').querySelectorAll('button').forEach((b) => { b.classList.toggle('an', b.dataset.art === tagArt); b.setAttribute('aria-pressed', b.dataset.art === tagArt); });
 function oeffneTag(k) {
-  tagArt = (k && artVon(k)) || 'urlaub'; zeigeArt();
+  tagKeyOffen = k; tagArt = (k && artVon(k)) || 'urlaub'; zeigeArt();
   $('tTitel').textContent = k ? 'Tag ändern' : 'Tag markieren';
   $('tVon').value = k || tagKey(Date.now()); $('tBis').value = '';
   $('tLoeschen').style.display = k && artVon(k) ? '' : 'none';
@@ -420,19 +496,19 @@ function tagSpeichern() {
   if (!von) return ($('tFehler').textContent = 'Datum angeben.');
   if (bis < von) return ($('tFehler').textContent = '„Bis" liegt vor „Von".');
   if ((keyDatum(bis) - keyDatum(von)) / 864e5 > 366) return ($('tFehler').textContent = 'Höchstens ein Jahr auf einmal.');
-  let n = 0;
+  let n = 0; const vorher = { ...daten.sondertage };
   for (const d = keyDatum(von); tagKey(d) <= bis; d.setDate(d.getDate() + 1)) {
     const k = tagKey(d);
     // Bei Zeiträumen: Tage ohne Soll (Wochenende) und Feiertage überspringen
     if (von === bis || (grundSoll(k) && artVon(k) !== 'feiertag')) { daten.sondertage[k] = tagArt; n++; }
   }
   speichern(); $('dlgTag').close(); zeichne();
-  toast(`${ARTEN[tagArt]}: ${n} ${n === 1 ? 'Tag' : 'Tage'} eingetragen`);
+  toast(`${ARTEN[tagArt]}: ${n} ${n === 1 ? 'Tag' : 'Tage'} eingetragen`, () => { daten.sondertage = vorher; });
 }
 function tagEntfernen() {
-  const k = $('tVon').value;
+  const k = tagKeyOffen, vorher = { ...daten.sondertage };
   if (feiertagName(k)) daten.sondertage[k] = 'kein'; else delete daten.sondertage[k];
-  speichern(); $('dlgTag').close(); zeichne();
+  speichern(); $('dlgTag').close(); zeichne(); toast('Markierung entfernt', () => { daten.sondertage = vorher; });
 }
 
 // Eintrag bearbeiten / nachtragen
@@ -446,17 +522,26 @@ function oeffneEintrag(id) {
   $('ePause').value = e ? e.pause || 0 : 30;
   $('eNotiz').value = e ? e.notiz || '' : '';
   $('eLoeschen').style.display = e ? '' : 'none';
-  $('fehler').textContent = '';
-  $('dlgEintrag').showModal();
+  zeigeDauer(); $('dlgEintrag').showModal(); $('dlgEintrag').scrollTop = 0;
 }
+// Ergebnis live anzeigen, damit Tippfehler sofort auffallen
+function zeigeDauer() {
+  const f = $('fehler'), v = $('eVon').value, b = $('eBis').value; f.className = 'meldung'; f.textContent = '';
+  if (!v || !b) return;
+  const tag = $('eDatum').value || tagKey(Date.now()), a = new Date(tag + 'T' + v).getTime(); let z = new Date(tag + 'T' + b).getTime();
+  const nacht = z <= a; if (nacht) z += 864e5;
+  f.innerHTML = `Ergibt <b>${hm(dauer({ start: a, ende: z, pause: Math.max(0, +$('ePause').value || 0) }))} h</b>${nacht ? ' (endet am nächsten Tag)' : ''}`;
+}
+const eintragFehler = (t) => { $('fehler').className = 'meldung fehler'; $('fehler').textContent = t; };
+
 function eintragSpeichern() {
   const e = daten.eintraege.find((x) => x.id === bearbeiteId);
   const start = new Date($('eDatum').value + 'T' + $('eVon').value).getTime();
   let ende = $('eBis').value ? new Date($('eDatum').value + 'T' + $('eBis').value).getTime() : null;
-  if (isNaN(start)) return ($('fehler').textContent = 'Datum und Startzeit angeben.');
-  if (ende == null && !(e && e.ende == null)) return ($('fehler').textContent = 'Endzeit angeben.');
+  if (isNaN(start)) return eintragFehler('Datum und Startzeit angeben.');
+  if (ende == null && !(e && e.ende == null)) return eintragFehler('Endzeit angeben.');
   if (ende != null && ende <= start) ende += 864e5; // über Mitternacht
-  if (ende == null && laufend() && laufend() !== e) return ($('fehler').textContent = 'Es läuft schon eine Zeit.');
+  if (ende == null && laufend() && laufend() !== e) return eintragFehler('Es läuft schon eine Zeit.');
   const neu = { start, ende, pause: Math.max(0, +$('ePause').value || 0), notiz: $('eNotiz').value.trim() };
   if (e) Object.assign(e, neu); else daten.eintraege.push({ id: Date.now().toString(36), ...neu });
   speichern(); $('dlgEintrag').close(); zeichne();
@@ -474,9 +559,9 @@ function csvExport() {
     es.filter((e) => tagKey(e.start) === k).forEach((e) => zeilen.push([datum, uhr(e.start), uhr(e.ende), e.pause || 0, std(dauer(e)), 'Arbeit', e.notiz || '']));
   }
   const bisK = ek < heute ? ek : heute, ist = istJeTag();
-  let soll = 0; for (const d = keyDatum(vk); tagKey(d) <= bisK; d.setDate(d.getDate() + 1)) soll += sollStd(tagKey(d)) * 36e5;
+  const soll = sollMs(abKonto(vk), bisK, ist);
   zeilen.push([], ['Gearbeitet', '', '', '', std(es.reduce((s, e) => s + dauer(e), 0))], ['Soll', '', '', '', std(soll)],
-    ['Saldo Monat', '', '', '', vk > heute ? '' : std(saldo(vk, bisK, ist))], ['Stundenkonto heute', '', '', '', std(kontoStand(ist))]);
+    ['Saldo Monat', '', '', '', vk > heute ? '' : std(saldo(abKonto(vk), bisK, ist))], ['Stundenkonto heute', '', '', '', std(kontoStand(ist))]);
   const text = '﻿' + zeilen.map((z) => z.map((f) => `"${String(f).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   herunterladen(text, `arbeitszeit-${tagKey(von).slice(0, 7)}.csv`, 'text/csv');
 }
@@ -493,20 +578,25 @@ $('tAbbrechen').onclick = () => $('dlgTag').close();
 $('tLoeschen').onclick = tagEntfernen;
 $('nachtragen').onclick = () => oeffneEintrag(null);
 $('eSpeichern').onclick = eintragSpeichern;
+['eDatum', 'eVon', 'eBis', 'ePause'].forEach((i) => ($(i).oninput = zeigeDauer));
 $('eAbbrechen').onclick = () => $('dlgEintrag').close();
-$('eLoeschen').onclick = () => { if (confirm('Eintrag löschen?')) { daten.eintraege = daten.eintraege.filter((x) => x.id !== bearbeiteId); speichern(); $('dlgEintrag').close(); zeichne(); } };
+$('eLoeschen').onclick = () => {
+  const weg = daten.eintraege.find((x) => x.id === bearbeiteId); daten.eintraege = daten.eintraege.filter((x) => x !== weg);
+  speichern(); $('dlgEintrag').close(); zeichne(); toast('Eintrag gelöscht', () => { if (weg.ende != null || !laufend()) daten.eintraege.push(weg); });
+};
+$('zuHeute').onclick = () => { ansicht = new Date(new Date().getFullYear(), new Date().getMonth(), 1); zeichne(); };
 $('zurueck').onclick = () => { ansicht.setMonth(ansicht.getMonth() - 1); zeichne(); };
 $('vor').onclick = () => { ansicht.setMonth(ansicht.getMonth() + 1); zeichne(); };
 $('csv').onclick = csvExport;
-const sollSumme = () => { const s = [...$('sTage').querySelectorAll('input')].reduce((a, i) => a + (+i.value.replace(',', '.') || 0), 0); $('sSumme').textContent = `(Woche: ${String(+s.toFixed(2)).replace('.', ',')} h)`; };
+const sollSumme = () => { const s = [...$('sTage').querySelectorAll('input')].reduce((a, i) => a + (+i.value.replace(',', '.') || 0), 0); $('sSumme').textContent = `Woche: ${String(+s.toFixed(2)).replace('.', ',')} h`; };
 $('einst').onclick = () => {
-  $('sTage').innerHTML = TAGE.map((t, i) => `<div>${t}<input type="text" inputmode="decimal" value="${String(daten.sollTage[i]).replace('.', ',')}"></div>`).join('');
+  $('sTage').innerHTML = TAGE.map((t, i) => `<label>${t}<input type="text" inputmode="decimal" value="${String(daten.sollTage[i]).replace('.', ',')}"></label>`).join('');
   $('sFeiertage').checked = daten.feiertageAuto;
   $('sKontoStart').value = kontoStart();
   $('sUebertrag').value = String(daten.uebertrag).replace('.', ',');
   $('sErStart').value = daten.erinnerung?.start || '';
   $('sErStopp').value = daten.erinnerung?.stopp || '';
-  sollSumme(); $('dlgEinst').showModal();
+  sollSumme(); $('dlgEinst').showModal(); $('dlgEinst').scrollTop = 0;
 };
 
 // ---- Erinnerung: Kalenderdatei (zuverlässig) + Hinweis/Benachrichtigung in der App ----
@@ -542,7 +632,7 @@ function erinnerungPruefen() {
   const heuteGestartet = daten.eintraege.some((e) => tagKey(e.start) === k);
   let fall = null;
   if (er.start && zeit >= er.start && !heuteGestartet && !laufend() && (!er.stopp || zeit < er.stopp)) fall = ['start', 'Arbeitszeit noch nicht gestartet.'];
-  if (er.stopp && zeit >= er.stopp && laufend()) fall = ['stopp', 'Arbeitszeit läuft noch. Stoppen?'];
+  if (er.stopp && zeit >= er.stopp && laufend()) fall = ['stopp', 'Arbeitszeit läuft noch – schon Feierabend?'];
   if (fall && daten.erinnertAm !== k + fall[0] && 'Notification' in window && Notification.permission === 'granted') {
     daten.erinnertAm = k + fall[0]; speichern();
     navigator.serviceWorker?.getRegistration().then((r) => r ? r.showNotification('Arbeitszeit', { body: fall[1], icon: 'icon-192.png', tag: 'erinnerung' }) : new Notification('Arbeitszeit', { body: fall[1] }))
@@ -551,10 +641,11 @@ function erinnerungPruefen() {
   return fall;
 }
 $('sTage').oninput = sollSumme;
+$('sAbbrechen').onclick = () => $('dlgEinst').close();
 $('sFertig').onclick = () => {
   daten.sollTage = [...$('sTage').querySelectorAll('input')].map((i) => Math.max(0, Math.min(24, +i.value.replace(',', '.') || 0)));
   daten.feiertageAuto = $('sFeiertage').checked;
-  daten.kontoStart = $('sKontoStart').value || null;
+  if ($('sKontoStart').value !== kontoStart()) daten.kontoStart = $('sKontoStart').value || null; // unverändert = weiter automatisch ab dem ersten Eintrag
   daten.uebertrag = +$('sUebertrag').value.replace(',', '.').replace('−', '-') || 0;
   daten.erinnerung = { start: $('sErStart').value, stopp: $('sErStopp').value };
   if ((daten.erinnerung.start || daten.erinnerung.stopp) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
@@ -565,7 +656,7 @@ $('laden').onclick = () => $('datei').click();
 $('datei').onchange = async (ev) => {
   try {
     const d = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(d.eintraege)) throw 0;
-    if (confirm(`${d.eintraege.length} Einträge laden? Die aktuellen Daten werden ersetzt.`)) { daten = { soll: 40, ...d }; migriere(); speichern(); zeichne(); }
+    if (confirm(`${d.eintraege.length} Einträge laden? Die aktuellen Daten werden ersetzt.`)) { daten = { soll: 40, ...d }; migriere(); speichern(); $('dlgEinst').close(); zeichne(); toast('Sicherung geladen'); }
   } catch { alert('Datei ist keine gültige Sicherung.'); }
   ev.target.value = '';
 };
