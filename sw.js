@@ -1,5 +1,5 @@
 /* Offline-Cache: App läuft nach dem ersten Öffnen ohne Internet. Einträge werden nie gesendet; für Benachrichtigungen gehen nur Uhrzeiten und verschlüsselte Texte raus (melder.js). */
-const CACHE = 'arbeitszeit-v10';
+const CACHE = 'arbeitszeit-v11';
 const FILES = ['./', 'index.html', 'melder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   ...['sans-latin-400', 'sans-latin-500', 'sans-latin-600', 'mono-latin-500', 'mono-latin-600'].map((n) => `fonts/ibm-plex-${n}-normal.woff2`)];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
