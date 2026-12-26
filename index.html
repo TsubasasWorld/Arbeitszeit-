@@ -241,8 +241,10 @@
     <div><label for="sErStart">Start um</label><input type="time" id="sErStart"></div>
     <div><label for="sErStopp">Stopp um</label><input type="time" id="sErStopp"></div>
   </div>
+  <label class="schalter" id="sMeldZeile" hidden><input type="checkbox" id="sMeld"> Benachrichtigung aufs Handy</label>
+  <div class="klein" id="sMeldText" hidden></div>
   <button class="flach breit" id="sKalender">In den Handy-Kalender übernehmen</button>
-  <details class="klein"><summary>So funktioniert die Erinnerung</summary>Leer lassen = keine Erinnerung. Der Kalender erinnert zuverlässig, auch wenn die App zu ist. Nach einer Zeitänderung den Knopf noch einmal drücken; steht der alte Termin danach noch im Kalender, ihn dort löschen. Ist die App offen, meldet sie sich zusätzlich nur, wenn du noch nicht gestartet bzw. noch nicht gestoppt hast.</details>
+  <details class="klein"><summary>So funktioniert die Erinnerung</summary>Leer lassen = keine Erinnerung. Die Benachrichtigung kommt auch, wenn die App zu ist, aber nur, wenn du noch nicht gestartet bzw. noch nicht gestoppt hast. Freie Tage, Feiertage, Urlaub und Krankenstand lässt sie aus. Öffne die App mindestens alle vier Wochen, dann plant sie weiter. Der Kalender ist die Alternative ohne Internet: Er erinnert immer, auch wenn du schon gestartet hast. Nach einer Zeitänderung den Knopf noch einmal drücken; steht der alte Termin danach noch im Kalender, ihn dort löschen. </details>
   <h4>Datensicherung <span>z. B. vor Handywechsel</span></h4>
   <div class="zwei">
     <button class="flach" id="sichern">Sichern</button>
@@ -252,6 +254,7 @@
   <div class="knoepfe"><button class="ab" id="sAbbrechen">Abbrechen</button><button class="ok" id="sFertig">Speichern</button></div>
 </dialog>
 
+<script src="melder.js"></script>
 <script>
 const SCHLUESSEL = 'arbeitszeit-v1';
 let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || 'null') || { eintraege: [], soll: 40 };
@@ -264,12 +267,13 @@ function migriere() {
   daten.uebertrag ??= 0;               // Stunden
 }
 migriere();
+const melder = Melder.create({ merker: 'arbeitszeit-melder-v1', termine: () => meldTermine() });
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const PAUSE_AB_H = 6, PAUSE_MIN = 30, MAX_TAG_H = 12, MAX_WOCHE_H = 60, SICHERUNG_TAGE = 30;
 let ansicht = new Date(); ansicht.setDate(1); ansicht.setHours(0, 0, 0, 0);
 let bearbeiteId = null, trotzdem = false;
 const $ = (id) => document.getElementById(id);
-const speichern = () => localStorage.setItem(SCHLUESSEL, JSON.stringify(daten));
+const speichern = () => { localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); melder.geaendert(); };
 const laufend = () => daten.eintraege.find((e) => e.ende == null);
 // Pause: selbst eingetragen, sonst 30 min, sobald eine laufende Zeit über 6 h dauert. Gilt beim Laufen und beim Stopp gleich.
 const pauseVon = (e) => e.pause || (e.ende == null && Date.now() - e.start > PAUSE_AB_H * 36e5 ? PAUSE_MIN : 0);
@@ -642,6 +646,8 @@ $('einst').onclick = () => {
   $('sUebertrag').value = String(daten.uebertrag).replace('.', ',');
   $('sErStart').value = daten.erinnerung?.start || '';
   $('sErStopp').value = daten.erinnerung?.stopp || '';
+  const mk = melder.kann(); $('sMeldZeile').hidden = !melder.eingerichtet() || !mk; $('sMeld').checked = melder.an();
+  $('sMeldText').hidden = !melder.eingerichtet() || mk; $('sMeldText').textContent = 'Für Benachrichtigungen am iPhone: App über „Teilen“ zum Home-Bildschirm legen und von dort öffnen (ab iOS 16.4).';
   sollSumme(); $('dlgEinst').showModal(); $('dlgEinst').scrollTop = 0;
 };
 
@@ -671,6 +677,30 @@ function kalenderDatei() {
 }
 $('sKalender').onclick = kalenderDatei;
 
+// ---- Benachrichtigung auch bei geschlossener App (melder.js) ----
+function meldTermine() {
+  const er = daten.erinnerung || {}, heute = tagKey(Date.now()), l = laufend(), liste = [];
+  const um = (k, zeit) => new Date(`${k}T${zeit}`).getTime();
+  for (let i = 0; i < 28; i++) {
+    const k = tagKey(plusTage(keyDatum(heute), i)); if (!(grundSoll(k) > 0) || artVon(k)) continue;
+    if (er.start && !(k === heute && (l || daten.eintraege.some((e) => tagKey(e.start) === k)))) liste.push({ t: um(k, er.start), titel: 'Arbeitszeit starten', text: 'Du hast heute noch nicht gestartet.' });
+  }
+  if (er.stopp && l && grundSoll(heute) > 0 && !artVon(heute)) liste.push({ t: um(heute, er.stopp), titel: 'Arbeitszeit stoppen?', text: `Die Zeit läuft seit ${uhr(l.start)}.` });
+  return liste;
+}
+// Vorschlag, wenn noch keine Startzeit eingetragen ist: übliche Startzeit der letzten Arbeitstage plus 5 Minuten
+function ueblicherStart() {
+  const je = {}; daten.eintraege.forEach((e) => { const k = tagKey(e.start); je[k] = Math.min(je[k] ?? Infinity, e.start); });
+  const m = Object.keys(je).sort().slice(-15).map((k) => { const d = new Date(je[k]); return d.getHours() * 60 + d.getMinutes(); }).sort((a, b) => a - b);
+  const x = m.length ? Math.min(1435, Math.ceil((m[Math.floor(m.length / 2)] + 5) / 5) * 5) : 420; return `${zwei(Math.floor(x / 60))}:${zwei(x % 60)}`;
+}
+$('sMeld').onchange = () => { if ($('sMeld').checked && !$('sErStart').value && !$('sErStopp').value) $('sErStart').value = ueblicherStart(); };
+async function meldSetzen(soll) {
+  if (soll === melder.an()) return;
+  try { if (soll) { await melder.einschalten(); toast('Benachrichtigung eingeschaltet'); } else { await melder.ausschalten(); toast('Benachrichtigung ausgeschaltet'); } }
+  catch (e) { toast('Nicht geklappt: ' + e.message); }
+}
+
 function erinnerungPruefen() {
   const er = daten.erinnerung || {}, jetzt = new Date(), k = tagKey(jetzt.getTime());
   const zeit = zwei(jetzt.getHours()) + ':' + zwei(jetzt.getMinutes());
@@ -679,7 +709,7 @@ function erinnerungPruefen() {
   let fall = null;
   if (er.start && zeit >= er.start && !heuteGestartet && !laufend() && (!er.stopp || zeit < er.stopp)) fall = ['start', 'Arbeitszeit noch nicht gestartet.'];
   if (er.stopp && zeit >= er.stopp && laufend()) fall = ['stopp', 'Arbeitszeit läuft noch – schon Feierabend?'];
-  if (fall && daten.erinnertAm !== k + fall[0] && 'Notification' in window && Notification.permission === 'granted') {
+  if (fall && !melder.an() && daten.erinnertAm !== k + fall[0] && 'Notification' in window && Notification.permission === 'granted') {
     daten.erinnertAm = k + fall[0]; speichern();
     navigator.serviceWorker?.getRegistration().then((r) => r ? r.showNotification('Arbeitszeit', { body: fall[1], icon: 'icon-192.png', tag: 'erinnerung' }) : new Notification('Arbeitszeit', { body: fall[1] }))
       .catch(() => {});
@@ -694,7 +724,7 @@ $('sFertig').onclick = () => {
   if ($('sKontoStart').value !== kontoStart()) daten.kontoStart = $('sKontoStart').value || null; // unverändert = weiter automatisch ab dem ersten Eintrag
   daten.uebertrag = +$('sUebertrag').value.replace(',', '.').replace('−', '-') || 0;
   daten.erinnerung = { start: $('sErStart').value, stopp: $('sErStopp').value };
-  if ((daten.erinnerung.start || daten.erinnerung.stopp) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  meldSetzen(!$('sMeldZeile').hidden && $('sMeld').checked && !!(daten.erinnerung.start || daten.erinnerung.stopp));
   speichern(); $('dlgEinst').close(); zeichne();
 };
 $('sichern').onclick = sichern;
